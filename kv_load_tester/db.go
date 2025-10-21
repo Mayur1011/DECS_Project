@@ -1,0 +1,72 @@
+package main
+
+import (
+	"database/sql"
+	"fmt"
+	"log"
+
+	_ "github.com/lib/pq"
+)
+
+func DB_connect(host string, port int, user string, password string, dbname string) (*sql.DB, error) {
+	psql_info := fmt.Sprintf("host=%s port=%d user=%s password=%s dbname=%s sslmode=disable", host, port, user, password, dbname)
+	var err error
+	db, err := sql.Open("postgres", psql_info)
+	if err != nil {
+		return nil, fmt.Errorf("error opening database: %v", err)
+	}
+	err = db.Ping()
+	if err != nil {
+		return nil, fmt.Errorf("error connecting to the database: %v", err)
+	}
+	return db, nil
+}
+
+func DB_create_table(db *sql.DB) error {
+	create_table_query := `
+	CREATE TABLE IF NOT EXISTS kvstore (
+		key VARCHAR(256) PRIMARY KEY,
+		value TEXT NOT NULL
+	);`
+	_, err := db.Exec(create_table_query)
+	if err != nil {
+		return fmt.Errorf("error creating table: %v", err)
+	}
+	log.Println("db.go : Table 'kvstore' created or already exists")
+	return nil
+}
+
+
+func DB_insert(db *sql.DB, key string, value string) error {
+	log.Printf("db.go : Inserting key: %s with value length: %d", key, len(value))
+
+	insert_query := `
+	INSERT INTO kvstore (key, value) 
+	VALUES ($1, $2) 
+	ON CONFLICT (key) 
+	DO UPDATE SET value = EXCLUDED.value;`
+
+	_, err := db.Exec(insert_query, key, value)
+	if err != nil {
+		log.Printf("db.go : Error inserting key-value pair: %v", err)
+		return fmt.Errorf("error inserting key-value pair: %v", err)
+	}
+	return nil
+}
+
+func DB_get(db *sql.DB, key string) (string, error) {
+	log.Printf("db.go : Retrieving value for key: %s", key)
+	get_query := `SELECT value FROM kvstore WHERE key = $1;`
+
+	var value string
+	err := db.QueryRow(get_query, key).Scan(&value)
+
+	if err != nil {
+		if err == sql.ErrNoRows {
+			return "", fmt.Errorf("key not found")
+		}
+		return "", fmt.Errorf("error retrieving value: %v", err)
+	}
+	return value, nil
+}
+

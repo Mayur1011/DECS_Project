@@ -1,0 +1,9 @@
+Please ensure that there are at least two
+different workloads with different performance bottlenecks, e.g, one workload that is CPU bound
+and another that is I/O bound.
+
+
+CPU bound workload: how many requests can be processed per second
+
+I/O bound workload: how quickly data can be read from or written to disk
+
