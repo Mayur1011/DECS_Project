@@ -1,10 +1,9 @@
-// This file contains the cache package for caching functionality.
-
 package main
 
 import (
 	"container/list"
 	"sync"
+	"log"
 )
 
 type Cache struct {
@@ -29,6 +28,25 @@ func Cache_Create(cache_size int) *Cache {
 	}
 }
 
+func (c *Cache) Cache_Print(){
+	if c.evictList.Len() == 0 {
+		println("Cache is empty")
+		return
+	}
+	
+	println("Cache contents:")
+	for e := c.evictList.Front(); e != nil; e = e.Next() {
+		item := e.Value.(*CacheItem)
+		println("Key:", item.key, "Value:", item.value)
+	}
+}
+
+func (c *Cache) Cache_Stats() (uint64, uint64) {
+	c.mutex.RLock()
+	defer c.mutex.RUnlock()
+	return c.hits, c.misses
+}
+
 func (c *Cache) Cache_Get(key string) (bool, string) {
 	c.mutex.RLock()
 	defer c.mutex.RUnlock()
@@ -47,6 +65,8 @@ func (c *Cache) Cache_Insert(key string, value string) {
 	c.mutex.Lock()
 	defer c.mutex.Unlock()
 
+	log.Printf("Cache_Insert called with key: %s, value length: %d", key, len(value))
+
 	element, found := c.items[key]
 	if found {
 		c.evictList.MoveToFront(element)
@@ -64,8 +84,22 @@ func (c *Cache) Cache_Insert(key string, value string) {
 		}
 	}
 
+	log.Printf("Inserting new key: %s into cache", key)
+
 	cache_item := &CacheItem{key: key, value: value}
 	element = c.evictList.PushFront(cache_item)
 	c.items[key] = element
+
+	c.Cache_Print()
 }
 
+func (c *Cache) Cache_Delete(key string) {
+	c.mutex.Lock()
+	defer c.mutex.Unlock()
+
+	element, found := c.items[key]
+	if found {
+		delete(c.items, key)
+		c.evictList.Remove(element)
+	}
+}

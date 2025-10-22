@@ -70,3 +70,24 @@ func DB_get(db *sql.DB, key string) (string, error) {
 	return value, nil
 }
 
+func DB_delete(db *sql.DB, key string) error {
+	log.Printf("db.go : Deleting key: %s", key)
+	delete_query := `DELETE FROM kvstore WHERE key = $1;`
+
+	_, err := db.Exec(delete_query, key)
+	if err != nil {
+		return fmt.Errorf("error deleting key-value pair: %v", err)
+	}
+	return nil
+}
+
+
+
+
+
+
+
+
+
+
+

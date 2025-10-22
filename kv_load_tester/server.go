@@ -44,6 +44,7 @@ func handle_Get(w http.ResponseWriter, r *http.Request) {
 
 	found, value := server.cache.Cache_Get(key)
 	source := "cache"
+	log.Printf("Retrieving key: %s", key)
 
 	if !found {
 		var err error
@@ -53,8 +54,10 @@ func handle_Get(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		source = "database"
+		log.Printf("Key: %s not found in cache. Retrieved from database.", key)
 
 		server.cache.Cache_Insert(key, value)
+		log.Printf("Key: %s inserted into cache after database retrieval.", key)
 	}
 
 	response := ResponsePayload{
@@ -107,17 +110,51 @@ func handle_Post(w http.ResponseWriter, r *http.Request) {
 		"key":     payload.Key,
 	})
 }
+
+func handle_Delete(w http.ResponseWriter, r *http.Request) {
+	atomic.AddUint64(&server.requestCount, 1)
+	if r.Method != http.MethodDelete {
+		http.Error(w, "Invalid request method", http.StatusMethodNotAllowed)
+		return
+	}
+
+	key := strings.TrimPrefix(r.URL.Path, "/kv-delete/")
+	if key == "" {
+		http.Error(w, "Key cannot be empty", http.StatusBadRequest)
+		return
+	}
+
+	log.Printf("Deleting key: %s", key)
+
+	err := DB_delete(server.db, key)
+	if err != nil {
+		http.Error(w, "Failed to delete key-value pair from database", http.StatusInternalServerError)
+		return
+	}
+
+	server.cache.Cache_Delete(key)
+	log.Printf("Key: %s deleted from cache", key)
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]string{
+		"message": "Key-value pair deleted successfully",
+		"key":     key,
+	})
+}
+
 func Server_Start(port string, cache *Cache, db *sql.DB) {
 	server.cache = cache
 	server.db = db
 
 	http.HandleFunc("/kv-get/", handle_Get)
 	http.HandleFunc("/kv-post", handle_Post)
+	http.HandleFunc("/kv-delete/", handle_Delete)
 
 	log.Printf("Server starting on port %s", port)
 	log.Println("Available endpoints:")
-	log.Println("  POST   /kv-post/       - Create key-value pair")
-	log.Println("  GET    /kv-get/{key}   - Read key-value pair")
+	log.Println("  POST   /kv-post/        - Create key-value pair")
+	log.Println("  GET    /kv-get/{key}    - Read key-value pair")
+	log.Println("  DELETE /kv-delete/{key} - Delete key-value pair")
 
 	error := http.ListenAndServe(fmt.Sprintf(":%s", port), nil)
 	if error != nil {
