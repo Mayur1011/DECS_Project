@@ -76,17 +76,8 @@ func (lg *LoadGenerator) generateKey(threadID int, requestNum int) string {
 	switch lg.workloadType {
 	case WorkloadGetPopular:
 		return fmt.Sprintf("%d", requestNum%lg.no_of_popular_keys)
-	case WorkloadGetAll:
-		return fmt.Sprintf("%d_%d", threadID, requestNum)
-	case WorkloadPutAll:
-		return fmt.Sprintf("%d_%d", threadID, requestNum)
-	case WorkloadMixed:
-		if requestNum%3 == 0 {
-			return fmt.Sprintf("%d", requestNum%lg.no_of_popular_keys)
-		}
-		return fmt.Sprintf("%d_%d", threadID, requestNum)
 	default:
-		return fmt.Sprintf("key_t%d_r%d", threadID, requestNum)
+		return fmt.Sprintf("%d_%d", threadID, requestNum)
 	}
 }
 
@@ -216,9 +207,10 @@ func (lg *LoadGenerator) handle_client(threadID int) {
 	request_num := 0
 	rnd := rand.New(rand.NewSource(time.Now().UnixNano() + int64(threadID)))
 
+	keys_for_mixed := make([]string, 0)
+
 	for {
 		select {
-		// Wait until signaled to stop
 		case <-lg.stop_routines:
 			return
 		default:
@@ -250,18 +242,20 @@ func (lg *LoadGenerator) handle_client(threadID int) {
 				// Now before starting to send get requests, i need to fill the cache
 				// In my current implementation.  I will pre-fill the popular keys before starting the load test
 				duration, err = lg.get_request(key)
-
 			case WorkloadMixed:
-				// Mixed workload
 				operation := rnd.Intn(100)
 				if operation < 60 {
-					// 60% reads
+					if len(keys_for_mixed) > 0 {
+						key = keys_for_mixed[rnd.Intn(len(keys_for_mixed))]
+					}
 					duration, err = lg.get_request(key)
 				} else if operation < 85 {
-					// 25% writes
 					duration, err = lg.post_request(key, value)
+					keys_for_mixed = append(keys_for_mixed, key)
 				} else {
-					// 15% deletes
+					if len(keys_for_mixed) > 0 {
+						key = keys_for_mixed[rnd.Intn(len(keys_for_mixed))]
+					}
 					duration, err = lg.delete_request(key)
 				}
 			}
@@ -377,7 +371,17 @@ func (lg *LoadGenerator) print_results(duration float64) {
 			log.Printf("Error writing to popular_keys.txt: %v", err)
 		}
 	case WorkloadMixed:
+		file, err := os.OpenFile("mixed.txt", os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
+		if err != nil {
+			log.Printf("Error opening mixed.txt: %v", err)
+			return
+		}
+		defer file.Close()
 
+		entry := fmt.Sprintf("%d,%d,%.2f,%.2f\n", lg.numThreads, lg.durationSeconds, average_throughput, avgResponseTime)
+		if _, err := file.WriteString(entry); err != nil {
+			log.Printf("Error writing to mixed.txt: %v", err)
+		}
 	}
 }
 

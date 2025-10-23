@@ -50,6 +50,7 @@ func handle_Get(w http.ResponseWriter, r *http.Request) {
 		var err error
 		value, err = DB_get(server.db, key)
 		if err != nil {
+			// http.Error(w, "Key not found", 404)
 			http.Error(w, "Key not found", 200) // Returning 200 for load testing purposes
 			return
 		}
@@ -137,6 +138,7 @@ func handle_Delete(w http.ResponseWriter, r *http.Request) {
 	log.Printf("server.go : Key: %s deleted from cache", key)
 
 	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
 	json.NewEncoder(w).Encode(map[string]string{
 		"message": "Key-value pair deleted successfully",
 		"key":     key,
