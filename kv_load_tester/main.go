@@ -42,7 +42,7 @@ func main() {
 
 	local_cache_size, _ := strconv.Atoi(os.Getenv("CACHE_SIZE"))
 	local_cache := Cache_Create(local_cache_size)
-	log.Printf("Cache of size %d created", local_cache.size)
+	log.Printf("Cache of size %d created", local_cache.max_size)
 
 	Server_Start(os.Getenv("SERVER_PORT"), local_cache, db)
 }

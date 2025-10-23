@@ -44,20 +44,20 @@ func handle_Get(w http.ResponseWriter, r *http.Request) {
 
 	found, value := server.cache.Cache_Get(key)
 	source := "cache"
-	log.Printf("Retrieving key: %s", key)
+	log.Printf("server.go : Retrieving key: %s", key)
 
 	if !found {
 		var err error
 		value, err = DB_get(server.db, key)
 		if err != nil {
-			http.Error(w, "Key not found", http.StatusNotFound)
+			http.Error(w, "Key not found", 200) // Returning 200 for load testing purposes
 			return
 		}
 		source = "database"
-		log.Printf("Key: %s not found in cache. Retrieved from database.", key)
+		log.Printf("server.go : Key: %s not found in cache. Retrieved from database.", key)
 
 		server.cache.Cache_Insert(key, value)
-		log.Printf("Key: %s inserted into cache after database retrieval.", key)
+		log.Printf("server.go : Key: %s inserted into cache after database retrieval.", key)
 	}
 
 	response := ResponsePayload{
@@ -67,6 +67,7 @@ func handle_Get(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
 	json.NewEncoder(w).Encode(response)
 }
 
@@ -95,7 +96,7 @@ func handle_Post(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	log.Printf("Storing key: %s with value length: %d", payload.Key, len(payload.Value))
+	log.Printf("server.go : Storing key: %s with value length: %d", payload.Key, len(payload.Value))
 
 	err = DB_insert(server.db, payload.Key, payload.Value)
 	if err != nil {
@@ -104,7 +105,7 @@ func handle_Post(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusCreated)
+	w.WriteHeader(201)
 	json.NewEncoder(w).Encode(map[string]string{
 		"message": "Key-value pair created successfully",
 		"key":     payload.Key,
@@ -124,7 +125,7 @@ func handle_Delete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	log.Printf("Deleting key: %s", key)
+	log.Printf("server.go : Deleting key: %s", key)
 
 	err := DB_delete(server.db, key)
 	if err != nil {
@@ -133,7 +134,7 @@ func handle_Delete(w http.ResponseWriter, r *http.Request) {
 	}
 
 	server.cache.Cache_Delete(key)
-	log.Printf("Key: %s deleted from cache", key)
+	log.Printf("server.go : Key: %s deleted from cache", key)
 
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]string{
@@ -158,6 +159,8 @@ func Server_Start(port string, cache *Cache, db *sql.DB) {
 
 	error := http.ListenAndServe(fmt.Sprintf(":%s", port), nil)
 	if error != nil {
-		log.Fatalf("Failed to start server: %v", error)
+		log.Fatalf("server.go : Failed to start server: %v", error)
 	}
+
+	// TODO: Table clean up after shutdown. I close the server with SIGINT so i need to add truncate logic in to that handler. For now I just truncate at the start of the server when creating the table.
 }

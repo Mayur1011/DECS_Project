@@ -33,17 +33,23 @@ func DB_create_table(db *sql.DB) error {
 		return fmt.Errorf("error creating table: %v", err)
 	}
 	log.Println("db.go : Table 'kvstore' created or already exists")
+
+	truncate_table_query := `TRUNCATE TABLE kvstore;`
+	_, err = db.Exec(truncate_table_query)
+	if err != nil {
+		return fmt.Errorf("error truncating table: %v", err)
+	}
+	log.Println("db.go : Table 'kvstore' truncated")
 	return nil
 }
-
 
 func DB_insert(db *sql.DB, key string, value string) error {
 	log.Printf("db.go : Inserting key: %s with value length: %d", key, len(value))
 
 	insert_query := `
-	INSERT INTO kvstore (key, value) 
-	VALUES ($1, $2) 
-	ON CONFLICT (key) 
+	INSERT INTO kvstore (key, value)
+	VALUES ($1, $2)
+	ON CONFLICT (key)
 	DO UPDATE SET value = EXCLUDED.value;`
 
 	_, err := db.Exec(insert_query, key, value)
@@ -80,14 +86,3 @@ func DB_delete(db *sql.DB, key string) error {
 	}
 	return nil
 }
-
-
-
-
-
-
-
-
-
-
-
