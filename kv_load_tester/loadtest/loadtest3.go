@@ -318,7 +318,7 @@ package main
 // 	}()
 //
 // 	// Start worker threads
-// 	log.Printf("Starting load test with %d threads for %d seconds (workload: %s)", 
+// 	log.Printf("Starting load test with %d threads for %d seconds (workload: %s)",
 // 		lg.config.NumThreads, lg.config.Duration, lg.config.WorkloadType)
 //
 // 	for i := 0; i < lg.config.NumThreads; i++ {
@@ -367,7 +367,7 @@ package main
 // 	fmt.Printf("Failed Reqs:        %d\n", results.FailedReqs)
 // 	fmt.Printf("Throughput:         %.2f req/sec\n", results.Throughput)
 // 	fmt.Printf("Avg Response Time:  %.2f ms\n", results.AvgResponseTime/1000) // Convert microseconds to milliseconds
-// 	fmt.Printf("Error Rate:         %.2f%%\n", 
+// 	fmt.Printf("Error Rate:         %.2f%%\n",
 // 		float64(results.FailedReqs)/float64(results.TotalRequests)*100)
 // }
 //

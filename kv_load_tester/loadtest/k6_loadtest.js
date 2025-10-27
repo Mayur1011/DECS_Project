@@ -6,7 +6,7 @@ import { Trend, Rate } from 'k6/metrics';
 // Defines how many virtual users (VUs) and for how long the test runs.
 export const options = {
     vus: 200,           // Number of concurrent virtual users
-    duration: '1m',   // Test duration
+    duration: '5m',   // Test duration
     thresholds: {
         http_req_failed: ['rate<0.05'],   // Fail test if >5% of requests fail
         http_req_duration: ['p(95)<500'], // 95% of requests should complete < 500ms
@@ -77,6 +77,6 @@ export default function () {
     }
 
     // --- Sleep briefly to simulate real user "think time" ---
-    sleep(0.3);
+    // sleep(0.3);
 }
 

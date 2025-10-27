@@ -17,7 +17,7 @@ import (
 	"time"
 )
 
-type RequestPayload struct {
+type request_payload struct {
 	Key   string `json:"key"`
 	Value string `json:"value"`
 }
@@ -91,7 +91,7 @@ func (lg *LoadGenerator) generateValue(size int) string {
 }
 
 func (lg *LoadGenerator) post_request(key, value string) (time.Duration, error) {
-	payload := RequestPayload{
+	payload := request_payload{
 		Key:   key,
 		Value: value,
 	}
@@ -107,6 +107,7 @@ func (lg *LoadGenerator) post_request(key, value string) (time.Duration, error) 
 		"application/json",
 		bytes.NewBuffer(jsonData),
 	)
+	
 	duration := time.Since(startTime)
 
 	if err != nil {
@@ -257,6 +258,14 @@ func (lg *LoadGenerator) handle_client(threadID int) {
 						key = keys_for_mixed[rnd.Intn(len(keys_for_mixed))]
 					}
 					duration, err = lg.delete_request(key)
+					if err != nil {
+						for i, k := range keys_for_mixed {
+							if k == key {
+								keys_for_mixed = append(keys_for_mixed[:i], keys_for_mixed[i+1:]...)
+								break
+							}
+						}
+					}
 				}
 			}
 

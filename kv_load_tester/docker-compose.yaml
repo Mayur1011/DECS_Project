@@ -1,7 +1,7 @@
 services:
   db:
     image: postgres:latest
-    cpuset: "4"
+    cpuset: "4" 
     container_name: postgres_db
     restart: always
     env_file:

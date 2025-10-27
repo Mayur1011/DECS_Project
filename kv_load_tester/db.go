@@ -43,20 +43,54 @@ func DB_create_table(db *sql.DB) error {
 	return nil
 }
 
+// func DB_insert(db *sql.DB, key string, value string) error {
+// 	log.Printf("db.go : Inserting key: %s with value length: %d", key, len(value))
+//
+// 	insert_query := `
+// 	INSERT INTO kvstore (key, value)
+// 	VALUES ($1, $2)
+// 	ON CONFLICT (key)
+// 	DO UPDATE SET value = EXCLUDED.value;`
+//
+// 	_, err := db.Exec(insert_query, key, value)
+// 	if err != nil {
+// 		log.Printf("db.go : Error inserting key-value pair: %v", err)
+// 		return fmt.Errorf("error inserting key-value pair: %v", err)
+// 	}
+// 	return nil
+// }
+
 func DB_insert(db *sql.DB, key string, value string) error {
 	log.Printf("db.go : Inserting key: %s with value length: %d", key, len(value))
 
-	insert_query := `
-	INSERT INTO kvstore (key, value)
-	VALUES ($1, $2)
-	ON CONFLICT (key)
-	DO UPDATE SET value = EXCLUDED.value;`
-
-	_, err := db.Exec(insert_query, key, value)
+	_, err := db.Exec("SET LOCAL synchronous_commit = on;")
 	if err != nil {
-		log.Printf("db.go : Error inserting key-value pair: %v", err)
+		return fmt.Errorf("failed to set synchronous_commit: %v", err)
+	}
+
+	_, err = db.Exec("BEGIN;")
+	if err != nil {
+		return fmt.Errorf("db.go : Failed to begin transaction: %v", err)
+	}
+
+	insertQuery := `
+		INSERT INTO kvstore (key, value)
+		VALUES ($1, $2)
+		ON CONFLICT (key)
+		DO UPDATE SET value = EXCLUDED.value;`
+
+	_, err = db.Exec(insertQuery, key, value)
+	if err != nil {
+		db.Exec("ROLLBACK;")
 		return fmt.Errorf("error inserting key-value pair: %v", err)
 	}
+
+	_, err = db.Exec("COMMIT;")
+	if err != nil {
+		db.Exec("ROLLBACK;")
+		return fmt.Errorf("commit failed: %v", err)
+	}
+
 	return nil
 }
 
