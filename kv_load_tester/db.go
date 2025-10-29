@@ -6,6 +6,7 @@ import (
 	"log"
 
 	_ "github.com/lib/pq"
+	// _ "github.com/go-sql-driver/mysql"
 )
 
 func DB_connect(host string, port int, user string, password string, dbname string) (*sql.DB, error) {
@@ -118,5 +119,10 @@ func DB_delete(db *sql.DB, key string) error {
 	if err != nil {
 		return fmt.Errorf("error deleting key-value pair: %v", err)
 	}
+
+	// Delete from cache
+	
+
+
 	return nil
 }

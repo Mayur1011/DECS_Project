@@ -107,7 +107,6 @@ func (lg *LoadGenerator) post_request(key, value string) (time.Duration, error) 
 		"application/json",
 		bytes.NewBuffer(jsonData),
 	)
-	
 	duration := time.Since(startTime)
 
 	if err != nil {
