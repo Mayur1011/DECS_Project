@@ -15,7 +15,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
-	// "github.com/joho/godotenv"
+
+	"github.com/joho/godotenv"
 )
 
 type request_payload struct {
@@ -23,18 +24,18 @@ type request_payload struct {
 	Value string `json:"value"`
 }
 
-type ResponsePayload struct {
+type response_payload struct {
 	Key    string `json:"key"`
 	Value  string `json:"value"`
 	Source string `json:"source"`
 }
 
 type Metrics struct {
-	successfulRequests uint64
-	failedRequests     uint64
-	totalResponseTime  uint64 // in ms
-	mutex              sync.Mutex
-	responseTimes      []time.Duration
+	successfull_requests uint64
+	failed_requests      uint64
+	total_response_time  uint64 // in ms
+	mutex                sync.Mutex
+	response_time_arr    []time.Duration
 }
 
 type WorkloadType string
@@ -48,38 +49,38 @@ const (
 
 type LoadGenerator struct {
 	serverURL          string
-	numThreads         int
-	durationSeconds    int
-	workloadType       WorkloadType
+	num_threads        int
+	duration_seconds   int
+	workload_type      WorkloadType
 	metrics            *Metrics
 	httpClient         *http.Client
 	stop_routines      chan struct{}
 	wg                 sync.WaitGroup
 	no_of_popular_keys int
-	valueSize          int
+	value_size         int
 }
 
-func NewLoadGenerator(serverURL string, numThreads int, duration int, workload WorkloadType, popularKeys int, valueSize int) *LoadGenerator {
+func NewLoadGenerator(serverURL string, num_threads int, duration int, workload WorkloadType, popularKeys int, value_size int) *LoadGenerator {
 	return &LoadGenerator{
 		serverURL:          serverURL,
-		numThreads:         numThreads,
-		durationSeconds:    duration,
-		workloadType:       workload,
+		num_threads:        num_threads,
+		duration_seconds:   duration,
+		workload_type:      workload,
 		metrics:            &Metrics{},
 		httpClient:         &http.Client{},
 		stop_routines:      make(chan struct{}),
 		no_of_popular_keys: popularKeys,
-		valueSize:          valueSize,
+		value_size:         value_size,
 	}
 }
 
 func (lg *LoadGenerator) generateKey(total_keys int, requestNum int) string {
-	log.Printf("Generating key for request number: %d and total_keys %d", requestNum, total_keys)
-	switch lg.workloadType {
+	// log.Printf("Generating key for request number: %d and total_keys %d", requestNum, total_keys)
+	switch lg.workload_type {
 	case WorkloadGetPopular:
 		return fmt.Sprintf("%d", requestNum%lg.no_of_popular_keys)
 	case WorkloadGetAll:
-		log.Printf("Generating key for get-all workload: %d", requestNum%total_keys)
+		// log.Printf("Generating key for get-all workload: %d", requestNum%total_keys)
 		return fmt.Sprintf("%d", requestNum%total_keys)
 	default:
 		return fmt.Sprintf("%d_%d", total_keys, requestNum)
@@ -178,13 +179,13 @@ func (lg *LoadGenerator) delete_request(key string) (time.Duration, error) {
 func (lg *LoadGenerator) update_metrics(duration time.Duration, request_status bool) {
 	// Update metrics based on request status
 	if request_status {
-		atomic.AddUint64(&lg.metrics.successfulRequests, 1)
-		atomic.AddUint64(&lg.metrics.totalResponseTime, uint64(duration.Milliseconds()))
+		atomic.AddUint64(&lg.metrics.successfull_requests, 1)
+		atomic.AddUint64(&lg.metrics.total_response_time, uint64(duration.Milliseconds()))
 		lg.metrics.mutex.Lock()
-		lg.metrics.responseTimes = append(lg.metrics.responseTimes, duration)
+		lg.metrics.response_time_arr = append(lg.metrics.response_time_arr, duration)
 		lg.metrics.mutex.Unlock()
 	} else {
-		atomic.AddUint64(&lg.metrics.failedRequests, 1)
+		atomic.AddUint64(&lg.metrics.failed_requests, 1)
 	}
 }
 
@@ -206,9 +207,9 @@ func (lg *LoadGenerator) handle_client(threadID int) {
 			var err error
 
 			// key := lg.generateKey(threadID, request_num)
-			value := lg.generateValue(lg.valueSize)
+			value := lg.generateValue(lg.value_size)
 
-			switch lg.workloadType {
+			switch lg.workload_type {
 			case WorkloadPutAll:
 				// IO load : Inserting multiple key-value pairs into db
 				key := lg.generateKey(threadID, request_num)
@@ -217,7 +218,7 @@ func (lg *LoadGenerator) handle_client(threadID int) {
 				// IO bound: Multiple reads from db
 				// Adding some kv pairs to db first
 				// for i := 0; i < cache_size; i++ {
-				// 	_, err := lg.post_request(lg.generateKey(threadID, i), lg.generateValue(lg.valueSize))
+				// 	_, err := lg.post_request(lg.generateKey(threadID, i), lg.generateValue(lg.value_size))
 				// 	if err != nil {
 				// 		log.Printf("Error pre-filling cache: %v", err)
 				// 	}
@@ -226,7 +227,7 @@ func (lg *LoadGenerator) handle_client(threadID int) {
 				// log.Printf("Thread %d: Generating key for get-all workload: request num %d and cache_size %d", threadID, request_num, cache_size)
 				max_entries := 5000
 				key := lg.generateKey(max_entries, request_num)
-				log.Printf("Generated key for get-all workload: %s", key)
+				// log.Printf("Generated key for get-all workload: %s", key)
 				duration, err = lg.get_request(key)
 			case WorkloadGetPopular:
 				// CPU/Memory bound: Cache hits
@@ -275,16 +276,16 @@ func (lg *LoadGenerator) handle_client(threadID int) {
 func (lg *LoadGenerator) Start() {
 	log.Printf("Starting load Testing...")
 	log.Printf("Server URL: %s", lg.serverURL)
-	log.Printf("Threads: %d", lg.numThreads)
-	log.Printf("Duration: %d seconds", lg.durationSeconds)
-	log.Printf("Workload: %s", lg.workloadType)
-	log.Printf("Value Size: %d bytes", lg.valueSize)
-	if lg.workloadType == WorkloadGetPopular {
+	log.Printf("Threads: %d", lg.num_threads)
+	log.Printf("Duration: %d seconds", lg.duration_seconds)
+	log.Printf("Workload: %s", lg.workload_type)
+	log.Printf("Value Size: %d bytes", lg.value_size)
+	if lg.workload_type == WorkloadGetPopular {
 		log.Printf("No of Popular Keys: %d", lg.no_of_popular_keys)
 		log.Printf("Pre-filling popular keys...")
 		for i := 0; i < lg.no_of_popular_keys; i++ {
 			key := lg.generateKey(0, i)
-			value := lg.generateValue(lg.valueSize)
+			value := lg.generateValue(lg.value_size)
 			lg.post_request(key, value)
 		}
 		log.Printf("Pre-filling of popular keys completed.")
@@ -298,11 +299,11 @@ func (lg *LoadGenerator) Start() {
 		time.Sleep(1 * time.Second)
 		log.Printf("Starting load test after pre-filling popular keys...")
 	}
-	if lg.workloadType == WorkloadGetAll {
+	if lg.workload_type == WorkloadGetAll {
 		log.Printf("Prefilling some data for get-all workload...")
 		// cache_size, _ := strconv.Atoi(os.Getenv("CACHE_SIZE"))
 		for i := 0; i < 5000; i++ {
-			_, err := lg.post_request(strconv.Itoa(i), lg.generateValue(lg.valueSize))
+			_, err := lg.post_request(strconv.Itoa(i), lg.generateValue(lg.value_size))
 			if err != nil {
 				log.Printf("Error pre-filling get-all data: %v", err)
 			}
@@ -314,12 +315,12 @@ func (lg *LoadGenerator) Start() {
 
 	startTime := time.Now()
 
-	for i := 0; i < lg.numThreads; i++ {
+	for i := 0; i < lg.num_threads; i++ {
 		lg.wg.Add(1)
 		go lg.handle_client(i) // goroutine - nice concept
 	}
 
-	time.Sleep(time.Duration(lg.durationSeconds) * time.Second)
+	time.Sleep(time.Duration(lg.duration_seconds) * time.Second)
 
 	/* TODO: Way to stop threads */
 	close(lg.stop_routines)
@@ -330,34 +331,34 @@ func (lg *LoadGenerator) Start() {
 }
 
 func (lg *LoadGenerator) print_results(duration float64) {
-	successfulReqs := atomic.LoadUint64(&lg.metrics.successfulRequests)
-	failedReqs := atomic.LoadUint64(&lg.metrics.failedRequests)
-	totalResponseTime := atomic.LoadUint64(&lg.metrics.totalResponseTime)
+	successful_reqs := atomic.LoadUint64(&lg.metrics.successfull_requests)
+	failed_reqs := atomic.LoadUint64(&lg.metrics.failed_requests)
+	total_response_time := atomic.LoadUint64(&lg.metrics.total_response_time)
 
-	average_throughput := float64(successfulReqs) / duration
-	avgResponseTime := float64(0)
-	if successfulReqs > 0 {
-		avgResponseTime = float64(totalResponseTime) / float64(successfulReqs)
+	average_throughput := float64(successful_reqs) / duration
+	average_response_time := float64(0)
+	if successful_reqs > 0 {
+		average_response_time = float64(total_response_time) / float64(successful_reqs)
 	}
 
 	fmt.Println("\n" + strings.Repeat("=", 60))
 	fmt.Println("LOAD TEST RESULTS")
 	fmt.Println(strings.Repeat("=", 60))
-	fmt.Printf("Workload Type:           %s\n", lg.workloadType)
-	fmt.Printf("Number of Threads:       %d\n", lg.numThreads)
+	fmt.Printf("Workload Type:           %s\n", lg.workload_type)
+	fmt.Printf("Number of Threads:       %d\n", lg.num_threads)
 	fmt.Printf("Test Duration:           %.2f seconds\n", duration)
-	fmt.Printf("Value Size:              %d bytes\n", lg.valueSize)
+	fmt.Printf("Value Size:              %d bytes\n", lg.value_size)
 	fmt.Println(strings.Repeat("-", 60))
-	fmt.Printf("Successful Requests:     %d\n", successfulReqs)
-	fmt.Printf("Failed Requests:         %d\n", failedReqs)
-	fmt.Printf("Total Requests:          %d\n", successfulReqs+failedReqs)
+	fmt.Printf("Successful Requests:     %d\n", successful_reqs)
+	fmt.Printf("Failed Requests:         %d\n", failed_reqs)
+	fmt.Printf("Total Requests:          %d\n", successful_reqs+failed_reqs)
 	fmt.Println(strings.Repeat("-", 60))
 	fmt.Printf("Average Throughput:      %.2f requests/second\n", average_throughput)
-	fmt.Printf("Average Response Time:   %.2f ms\n", avgResponseTime)
+	fmt.Printf("Average Response Time:   %.2f ms\n", average_response_time)
 
 	fmt.Println(strings.Repeat("=", 60))
 
-	switch lg.workloadType {
+	switch lg.workload_type {
 	case WorkloadPutAll:
 		file, err := os.OpenFile("put_all.txt", os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
 		if err != nil {
@@ -366,7 +367,7 @@ func (lg *LoadGenerator) print_results(duration float64) {
 		}
 		defer file.Close()
 
-		entry := fmt.Sprintf("%d,%d,%.2f,%.2f\n", lg.numThreads, lg.durationSeconds, average_throughput, avgResponseTime)
+		entry := fmt.Sprintf("%d,%d,%.2f,%.2f\n", lg.num_threads, lg.duration_seconds, average_throughput, average_response_time)
 		if _, err := file.WriteString(entry); err != nil {
 			log.Printf("Error writing to put_all.txt: %v", err)
 		}
@@ -378,7 +379,13 @@ func (lg *LoadGenerator) print_results(duration float64) {
 		}
 		defer file.Close()
 
-		entry := fmt.Sprintf("%d,%d,%.2f,%.2f\n", lg.numThreads, lg.durationSeconds, average_throughput, avgResponseTime)
+		err = godotenv.Load("../.env")
+		if err != nil {
+			log.Printf("Error loading .env file: %v", err)
+			return
+		}
+		cache_size, _ := strconv.Atoi(os.Getenv("CACHE_SIZE"))
+		entry := fmt.Sprintf("%d,%d,%d,%.2f,%.2f\n", lg.num_threads, lg.duration_seconds, cache_size, average_throughput, average_response_time)
 		if _, err := file.WriteString(entry); err != nil {
 			log.Printf("Error writing to get_all.txt: %v", err)
 		}
@@ -390,7 +397,7 @@ func (lg *LoadGenerator) print_results(duration float64) {
 		}
 		defer file.Close()
 
-		entry := fmt.Sprintf("%d,%d,%d,%.2f,%.2f\n", lg.numThreads, lg.durationSeconds, lg.no_of_popular_keys, average_throughput, avgResponseTime)
+		entry := fmt.Sprintf("%d,%d,%d,%.2f,%.2f\n", lg.num_threads, lg.duration_seconds, lg.no_of_popular_keys, average_throughput, average_response_time)
 		if _, err := file.WriteString(entry); err != nil {
 			log.Printf("Error writing to popular_keys.txt: %v", err)
 		}
@@ -402,7 +409,7 @@ func (lg *LoadGenerator) print_results(duration float64) {
 		}
 		defer file.Close()
 
-		entry := fmt.Sprintf("%d,%d,%.2f,%.2f\n", lg.numThreads, lg.durationSeconds, average_throughput, avgResponseTime)
+		entry := fmt.Sprintf("%d,%d,%.2f,%.2f\n", lg.num_threads, lg.duration_seconds, average_throughput, average_response_time)
 		if _, err := file.WriteString(entry); err != nil {
 			log.Printf("Error writing to mixed.txt: %v", err)
 		}
@@ -412,11 +419,11 @@ func (lg *LoadGenerator) print_results(duration float64) {
 func main() {
 	// Command line flags
 	serverURL := flag.String("url", "http://localhost:8080", "Server URL")
-	numThreads := flag.Int("threads", 10, "Number of concurrent client threads")
+	num_threads := flag.Int("threads", 10, "Number of concurrent client threads")
 	duration := flag.Int("duration", 60, "Test duration in seconds (default: 300 = 5 minutes)")
 	workload := flag.String("workload", "get-popular", "Workload type: put-all, get-all, get-popular, mixed")
 	popularKeys := flag.Int("popular-keys", 100, "Number of popular keys for get-popular workload")
-	valueSize := flag.Int("value-size", 1024, "Size of values in bytes")
+	value_size := flag.Int("value-size", 1024, "Size of values in bytes")
 
 	flag.Parse()
 
@@ -427,15 +434,11 @@ func main() {
 		"mixed":       WorkloadMixed,
 	}
 
-	workloadType, ok := validWorkloads[*workload]
+	workload_type, ok := validWorkloads[*workload]
 	if !ok {
 		log.Fatalf("Invalid workload type: %s. Valid options: put-all, get-all, get-popular, mixed", *workload)
 	}
 
-	lg := NewLoadGenerator(*serverURL, *numThreads, *duration, workloadType, *popularKeys, *valueSize)
+	lg := NewLoadGenerator(*serverURL, *num_threads, *duration, workload_type, *popularKeys, *value_size)
 	lg.Start()
-}
-
-func init() {
-	rand.Seed(time.Now().UnixNano())
 }
