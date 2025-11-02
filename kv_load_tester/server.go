@@ -113,6 +113,9 @@ func handle_Post(w http.ResponseWriter, r *http.Request) {
 
 	// TODO: Should I store in cache here too? Currently not storing in cache on POST.
 
+	// If my value is updated I need to remove it from cache. (Not good but working for now. TODO: Improve this logic later)
+	server.cache.Cache_Delete(payload.Key)
+
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(201)
 	json.NewEncoder(w).Encode(map[string]string{

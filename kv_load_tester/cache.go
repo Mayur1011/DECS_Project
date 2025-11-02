@@ -81,6 +81,10 @@ func (c *Cache) Cache_Insert(key string, value string) {
 		}
 	}
 
+	if c.max_size == 0 {
+		log.Printf("cache.go : Cache size is 0, not inserting into cache")
+		return
+	}
 	cache_item := &CacheItem{key: key, value: value}
 	element = c.evictList.PushFront(cache_item)
 	c.items[key] = element

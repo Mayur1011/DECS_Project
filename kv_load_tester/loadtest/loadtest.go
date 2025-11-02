@@ -15,6 +15,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+	// "github.com/joho/godotenv"
 )
 
 type request_payload struct {
@@ -72,12 +73,16 @@ func NewLoadGenerator(serverURL string, numThreads int, duration int, workload W
 	}
 }
 
-func (lg *LoadGenerator) generateKey(threadID int, requestNum int) string {
+func (lg *LoadGenerator) generateKey(total_keys int, requestNum int) string {
+	log.Printf("Generating key for request number: %d and total_keys %d", requestNum, total_keys)
 	switch lg.workloadType {
 	case WorkloadGetPopular:
 		return fmt.Sprintf("%d", requestNum%lg.no_of_popular_keys)
+	case WorkloadGetAll:
+		log.Printf("Generating key for get-all workload: %d", requestNum%total_keys)
+		return fmt.Sprintf("%d", requestNum%total_keys)
 	default:
-		return fmt.Sprintf("%d_%d", threadID, requestNum)
+		return fmt.Sprintf("%d_%d", total_keys, requestNum)
 	}
 }
 
@@ -170,24 +175,6 @@ func (lg *LoadGenerator) delete_request(key string) (time.Duration, error) {
 	return duration, nil
 }
 
-func (lg *LoadGenerator) prefill_popular_keys() error {
-	log.Printf("Pre-filling popular keys...")
-	for i := 0; i < lg.no_of_popular_keys; i++ {
-		key := lg.generateKey(0, i)
-		value := lg.generateValue(lg.valueSize)
-		lg.post_request(key, value)
-	}
-	log.Printf("Pre-filling of popular keys completed.")
-	time.Sleep(1 * time.Second)
-	log.Printf("Filling the cache...")
-	for i := 0; i < lg.no_of_popular_keys; i++ {
-		key := lg.generateKey(0, i)
-		lg.get_request(key)
-	}
-	log.Printf("Cache pre-filled with popular keys.")
-	return nil
-}
-
 func (lg *LoadGenerator) update_metrics(duration time.Duration, request_status bool) {
 	// Update metrics based on request status
 	if request_status {
@@ -205,9 +192,10 @@ func (lg *LoadGenerator) handle_client(threadID int) {
 	defer lg.wg.Done()
 
 	request_num := 0
-	rnd := rand.New(rand.NewSource(time.Now().UnixNano() + int64(threadID)))
-
-	keys_for_mixed := make([]string, 0)
+	// rnd := rand.New(rand.NewSource(time.Now().UnixNano() + int64(threadID)))
+	//
+	// keys_for_mixed := make([]string, 0)
+	// cache_size, _ := strconv.Atoi(os.Getenv("CACHE_SIZE"))
 
 	for {
 		select {
@@ -217,55 +205,60 @@ func (lg *LoadGenerator) handle_client(threadID int) {
 			var duration time.Duration
 			var err error
 
-			key := lg.generateKey(threadID, request_num)
+			// key := lg.generateKey(threadID, request_num)
 			value := lg.generateValue(lg.valueSize)
 
 			switch lg.workloadType {
 			case WorkloadPutAll:
 				// IO load : Inserting multiple key-value pairs into db
+				key := lg.generateKey(threadID, request_num)
 				duration, err = lg.post_request(key, value)
 			case WorkloadGetAll:
 				// IO bound: Multiple reads from db
 				// Adding some kv pairs to db first
-				cache_size, _ := strconv.Atoi(os.Getenv("CACHE_SIZE"))
-				for i := 0; i < cache_size; i++ {
-					_, err := lg.post_request(lg.generateKey(threadID, i), lg.generateValue(lg.valueSize))
-					if err != nil {
-						log.Printf("Error pre-filling cache: %v", err)
-					}
-				}
-				time.Sleep(1 * time.Second)
+				// for i := 0; i < cache_size; i++ {
+				// 	_, err := lg.post_request(lg.generateKey(threadID, i), lg.generateValue(lg.valueSize))
+				// 	if err != nil {
+				// 		log.Printf("Error pre-filling cache: %v", err)
+				// 	}
+				// }
+				// time.Sleep(1 * time.Second)
+				// log.Printf("Thread %d: Generating key for get-all workload: request num %d and cache_size %d", threadID, request_num, cache_size)
+				max_entries := 5000
+				key := lg.generateKey(max_entries, request_num)
+				log.Printf("Generated key for get-all workload: %s", key)
 				duration, err = lg.get_request(key)
 			case WorkloadGetPopular:
 				// CPU/Memory bound: Cache hits
 				// First I need to fill the cache with popular keys (Dont forget to check the cache size in server)
 				// Now before starting to send get requests, i need to fill the cache
 				// In my current implementation.  I will pre-fill the popular keys before starting the load test
+				key := lg.generateKey(0, request_num)
 				duration, err = lg.get_request(key)
 			case WorkloadMixed:
-				operation := rnd.Intn(100)
-				if operation < 60 {
-					if len(keys_for_mixed) > 0 {
-						key = keys_for_mixed[rnd.Intn(len(keys_for_mixed))]
-					}
-					duration, err = lg.get_request(key)
-				} else if operation < 85 {
-					duration, err = lg.post_request(key, value)
-					keys_for_mixed = append(keys_for_mixed, key)
-				} else {
-					if len(keys_for_mixed) > 0 {
-						key = keys_for_mixed[rnd.Intn(len(keys_for_mixed))]
-					}
-					duration, err = lg.delete_request(key)
-					if err != nil {
-						for i, k := range keys_for_mixed {
-							if k == key {
-								keys_for_mixed = append(keys_for_mixed[:i], keys_for_mixed[i+1:]...)
-								break
-							}
-						}
-					}
-				}
+				// operation := rnd.Intn(100)
+				// if operation < 60 {
+				// 	if len(keys_for_mixed) > 0 {
+				// 		key = keys_for_mixed[rnd.Intn(len(keys_for_mixed))]
+				// 	}
+				// 	duration, err = lg.get_request(key)
+				// } else if operation < 85 {
+				// 	duration, err = lg.post_request(key, value)
+				// 	keys_for_mixed = append(keys_for_mixed, key)
+				// } else {
+				// 	if len(keys_for_mixed) > 0 {
+				// 		key = keys_for_mixed[rnd.Intn(len(keys_for_mixed))]
+				// 	}
+				// 	duration, err = lg.delete_request(key)
+				// 	if err != nil {
+				// 		for i, k := range keys_for_mixed {
+				// 			if k == key {
+				// 				keys_for_mixed = append(keys_for_mixed[:i], keys_for_mixed[i+1:]...)
+				// 				break
+				// 			}
+				// 		}
+				// 	}
+				// }
 			}
 
 			lg.update_metrics(duration, err == nil)
@@ -288,12 +281,35 @@ func (lg *LoadGenerator) Start() {
 	log.Printf("Value Size: %d bytes", lg.valueSize)
 	if lg.workloadType == WorkloadGetPopular {
 		log.Printf("No of Popular Keys: %d", lg.no_of_popular_keys)
-		prefill_error := lg.prefill_popular_keys()
-		if prefill_error != nil {
-			log.Printf("Error pre-filling popular keys: %v", prefill_error)
+		log.Printf("Pre-filling popular keys...")
+		for i := 0; i < lg.no_of_popular_keys; i++ {
+			key := lg.generateKey(0, i)
+			value := lg.generateValue(lg.valueSize)
+			lg.post_request(key, value)
 		}
-		time.Sleep(2 * time.Second)
+		log.Printf("Pre-filling of popular keys completed.")
+		time.Sleep(1 * time.Second)
+		log.Printf("Filling the cache...")
+		for i := 0; i < lg.no_of_popular_keys; i++ {
+			key := lg.generateKey(0, i)
+			lg.get_request(key)
+		}
+		log.Printf("Cache pre-filled with popular keys.")
+		time.Sleep(1 * time.Second)
 		log.Printf("Starting load test after pre-filling popular keys...")
+	}
+	if lg.workloadType == WorkloadGetAll {
+		log.Printf("Prefilling some data for get-all workload...")
+		// cache_size, _ := strconv.Atoi(os.Getenv("CACHE_SIZE"))
+		for i := 0; i < 5000; i++ {
+			_, err := lg.post_request(strconv.Itoa(i), lg.generateValue(lg.valueSize))
+			if err != nil {
+				log.Printf("Error pre-filling get-all data: %v", err)
+			}
+		}
+		log.Printf("Pre-filling for get-all workload completed.")
+		time.Sleep(1 * time.Second)
+		log.Printf("Starting load test after pre-filling get-all data...")
 	}
 
 	startTime := time.Now()

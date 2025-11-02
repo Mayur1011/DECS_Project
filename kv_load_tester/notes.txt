@@ -7,3 +7,6 @@ CPU bound workload: how many requests can be processed per second
 
 I/O bound workload: how quickly data can be read from or written to disk
 
+TODO:
+- On update in database, remove the entry from cache if present
+- Check for postgress commit
