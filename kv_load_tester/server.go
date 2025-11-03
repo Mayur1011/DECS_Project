@@ -67,6 +67,8 @@ func handle_Get(w http.ResponseWriter, r *http.Request) {
 		log.Printf("server.go : Key: %s inserted into cache after database retrieval.", key)
 	}
 
+	log.Printf("server.go : Cahe Stats - Hits: %d, Misses: %d", server.cache.hits, server.cache.misses)
+
 	response := Response_payload{
 		Key:    key,
 		Value:  value,

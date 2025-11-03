@@ -5,3 +5,4 @@ num_threads, duration_seconds, cache_size, average_throughput, average_response_
 100,60,2,951.89,103.59
 100,60,1024,7765.54,9.68
 100,60,4,1066.44,92.41
+100,60,1,955.79,103.53

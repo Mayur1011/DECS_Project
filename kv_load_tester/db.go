@@ -26,8 +26,8 @@ func DB_connect(host string, port int, user string, password string, dbname stri
 func DB_create_table(db *sql.DB) error {
 	create_table_query := `
 	CREATE TABLE IF NOT EXISTS kvstore (
-		key VARCHAR(256) PRIMARY KEY,
-		value TEXT NOT NULL
+	key VARCHAR(256) PRIMARY KEY,
+	value TEXT NOT NULL
 	);`
 	_, err := db.Exec(create_table_query)
 	if err != nil {
@@ -44,59 +44,68 @@ func DB_create_table(db *sql.DB) error {
 	return nil
 }
 
+func DB_insert(db *sql.DB, key string, value string) error {
+	log.Printf("db.go : Inserting key: %s with value length: %d", key, len(value))
+
+	insert_query := `
+	INSERT INTO kvstore (key, value)
+	VALUES ($1, $2)
+	ON CONFLICT (key)
+	DO UPDATE SET value = EXCLUDED.value;`
+
+
+	// I need to ensuer that the kv pair is stored in the disk before returning
+
+
+	_, err := db.Exec("SET LOCAL synchronous_commit = on;")
+	if err != nil {
+		log.Printf("db.go : Error setting synchronous_commit: %v", err)
+		return fmt.Errorf("failed to set synchronous_commit: %v", err)
+	}
+	_, err = db.Exec(insert_query, key, value)
+	if err != nil {
+		log.Printf("db.go : Error inserting key-value pair: %v", err)
+		return fmt.Errorf("error inserting key-value pair: %v", err)
+	}
+	return nil
+}
+
 // func DB_insert(db *sql.DB, key string, value string) error {
 // 	log.Printf("db.go : Inserting key: %s with value length: %d", key, len(value))
-//
-// 	insert_query := `
+
+// 	_, err := db.Exec("SET LOCAL synchronous_commit = on;")
+// 	if err != nil {
+// 		return fmt.Errorf("failed to set synchronous_commit: %v", err)
+// 	}
+
+// 	_, err = db.Exec("BEGIN;")
+// 	if err != nil {
+// 		return fmt.Errorf("db.go : Failed to begin transaction: %v", err)
+// 	}
+
+// 	insertQuery := `
 // 	INSERT INTO kvstore (key, value)
 // 	VALUES ($1, $2)
 // 	ON CONFLICT (key)
 // 	DO UPDATE SET value = EXCLUDED.value;`
-//
-// 	_, err := db.Exec(insert_query, key, value)
+
+// 	_, err = db.Exec(insertQuery, key, value)
 // 	if err != nil {
-// 		log.Printf("db.go : Error inserting key-value pair: %v", err)
+// 		db.Exec("ROLLBACK;")
 // 		return fmt.Errorf("error inserting key-value pair: %v", err)
 // 	}
+
+// 	_, err = db.Exec("COMMIT;")
+// 	if err != nil {
+// 		db.Exec("ROLLBACK;")
+// 		return fmt.Errorf("commit failed: %v", err)
+// 	}
+
 // 	return nil
 // }
 
-func DB_insert(db *sql.DB, key string, value string) error {
-	log.Printf("db.go : Inserting key: %s with value length: %d", key, len(value))
-
-	_, err := db.Exec("SET LOCAL synchronous_commit = on;")
-	if err != nil {
-		return fmt.Errorf("failed to set synchronous_commit: %v", err)
-	}
-
-	_, err = db.Exec("BEGIN;")
-	if err != nil {
-		return fmt.Errorf("db.go : Failed to begin transaction: %v", err)
-	}
-
-	insertQuery := `
-		INSERT INTO kvstore (key, value)
-		VALUES ($1, $2)
-		ON CONFLICT (key)
-		DO UPDATE SET value = EXCLUDED.value;`
-
-	_, err = db.Exec(insertQuery, key, value)
-	if err != nil {
-		db.Exec("ROLLBACK;")
-		return fmt.Errorf("error inserting key-value pair: %v", err)
-	}
-
-	_, err = db.Exec("COMMIT;")
-	if err != nil {
-		db.Exec("ROLLBACK;")
-		return fmt.Errorf("commit failed: %v", err)
-	}
-
-	return nil
-}
-
 func DB_get(db *sql.DB, key string) (string, error) {
-	log.Printf("db.go : Retrieving value for key: %s", key)
+	log.Printf("db.go : Retrieving value for key: %s from db", key)
 	get_query := `SELECT value FROM kvstore WHERE key = $1;`
 
 	var value string
@@ -121,8 +130,5 @@ func DB_delete(db *sql.DB, key string) error {
 	}
 
 	// Delete from cache
-	
-
-
 	return nil
 }
