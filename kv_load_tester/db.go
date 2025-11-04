@@ -53,16 +53,8 @@ func DB_insert(db *sql.DB, key string, value string) error {
 	ON CONFLICT (key)
 	DO UPDATE SET value = EXCLUDED.value;`
 
-
 	// I need to ensuer that the kv pair is stored in the disk before returning
-
-
-	_, err := db.Exec("SET LOCAL synchronous_commit = on;")
-	if err != nil {
-		log.Printf("db.go : Error setting synchronous_commit: %v", err)
-		return fmt.Errorf("failed to set synchronous_commit: %v", err)
-	}
-	_, err = db.Exec(insert_query, key, value)
+	_, err := db.Exec(insert_query, key, value)
 	if err != nil {
 		log.Printf("db.go : Error inserting key-value pair: %v", err)
 		return fmt.Errorf("error inserting key-value pair: %v", err)

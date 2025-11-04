@@ -4,8 +4,11 @@ and another that is I/O bound.
 
 
 CPU bound workload: how many requests can be processed per second
+popular get operations
+
 
 I/O bound workload: how quickly data can be read from or written to disk
+post-all
 
 TODO:
 - On update in database, remove the entry from cache if present

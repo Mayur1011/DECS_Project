@@ -48,6 +48,7 @@ func (c *Cache) Cache_Get(key string) (bool, string) {
 	element, found := c.items[key]
 	if found {
 		log.Printf("cache.go : Cache hit for key: %s", key)
+		log.Printf("cache.go : Cache size: %d", c.evictList.Len())
 		c.hits++
 		c.evictList.MoveToFront(element)
 		return true, element.Value.(*CacheItem).value
