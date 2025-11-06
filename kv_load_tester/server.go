@@ -11,8 +11,6 @@ import (
 )
 
 type Server struct {
-	cache        *Cache
-	db           *sql.DB
 	requestCount uint64
 }
 
@@ -27,7 +25,7 @@ type Response_payload struct {
 	Source string `json:"source"`
 }
 
-var server = &Server{nil, nil, 0}
+var server = &Server{0}
 
 func handle_Get(w http.ResponseWriter, r *http.Request) {
 	atomic.AddUint64(&server.requestCount, 1)
@@ -44,13 +42,14 @@ func handle_Get(w http.ResponseWriter, r *http.Request) {
 
 	log.Printf("server.go : Searching for key: %s in cache", key)
 
-	found, value := server.cache.Cache_Get(key)
+	found, value := Cache_Get(key)
+	log.Printf("server.go : Cache lookup for key: %s, value %s\n", key, value)
 	source := "cache"
 
 	if !found {
 		log.Printf("server.go : Searching for key: %s in db", key)
 		var err error
-		value, err = DB_get(server.db, key)
+		value, err = DB_get(key)
 		if err != nil {
 			// TODO: Here there can be multiple error like key not found or db connection error.
 			if err == sql.ErrNoRows {
@@ -63,11 +62,12 @@ func handle_Get(w http.ResponseWriter, r *http.Request) {
 		}
 		source = "database"
 		log.Printf("server.go : Key: %s not found in cache. Retrieved from database.", key)
-		server.cache.Cache_Insert(key, value)
+		Cache_Insert(key, value)
 		log.Printf("server.go : Key: %s found in %s and inserted into cache.", key, source)
 	}
 
-	log.Printf("server.go : Cahe Stats - Hits: %d, Misses: %d", server.cache.hits, server.cache.misses)
+	cache_size, hits, misses := Cache_Get_Details()
+	log.Printf("server.go : Cache Stats - Size: %d, Hits: %d, Misses: %d", cache_size, hits, misses)
 
 	response := Response_payload{
 		Key:    key,
@@ -75,9 +75,16 @@ func handle_Get(w http.ResponseWriter, r *http.Request) {
 		Source: source,
 	}
 
+	// log.Printf("server.go : Returning key: %s with value: %s from %s", response.Key, response.Value, response.Source)
+
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(200)
 	json.NewEncoder(w).Encode(response)
+	// json.NewEncoder(w).Encode(map[string]string{
+	// 	"key":    key,
+	// 	"value":  value,
+	// 	"source": source,
+	// })
 }
 
 func handle_Post(w http.ResponseWriter, r *http.Request) {
@@ -96,6 +103,7 @@ func handle_Post(w http.ResponseWriter, r *http.Request) {
 
 	var payload Request_payload
 	err := json.NewDecoder(r.Body).Decode(&payload)
+
 	if err != nil {
 		http.Error(w, "Invalid request payload", http.StatusBadRequest)
 		return
@@ -107,22 +115,21 @@ func handle_Post(w http.ResponseWriter, r *http.Request) {
 
 	log.Printf("server.go : Storing key: %s with value length: %d in db", payload.Key, len(payload.Value))
 
-	err = DB_insert(server.db, payload.Key, payload.Value)
+	err = DB_insert(payload.Key, payload.Value)
 	if err != nil {
 		http.Error(w, "Failed to store key-value pair in database", http.StatusInternalServerError)
 		return
 	}
 
-	// TODO: Should I store in cache here too? Currently not storing in cache on POST.
-
-	// If my value is updated I need to remove it from cache. (Not good but working for now. TODO: Improve this logic later)
-	server.cache.Cache_Delete(payload.Key)
+	// I think we should'nt store the new value in cache. Store it only when it is requested.
+	Cache_Insert(payload.Key, payload.Value)
 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(201)
 	json.NewEncoder(w).Encode(map[string]string{
 		"message": "Key-value pair created successfully",
-		"key":     payload.Key,
+		// "key":     payload.Key,
+		// "value":   payload.Value,
 	})
 }
 
@@ -141,13 +148,13 @@ func handle_Delete(w http.ResponseWriter, r *http.Request) {
 
 	log.Printf("server.go : Deleting key: %s", key)
 
-	err := DB_delete(server.db, key)
+	err := DB_delete(key)
 	if err != nil {
 		http.Error(w, "Failed to delete key-value pair from database", 500)
 		return
 	}
 
-	server.cache.Cache_Delete(key)
+	Cache_Delete(key)
 	log.Printf("server.go : Key: %s deleted from cache", key)
 
 	w.Header().Set("Content-Type", "application/json")
@@ -158,9 +165,7 @@ func handle_Delete(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func Server_Start(port string, cache *Cache, db *sql.DB) {
-	server.cache = cache
-	server.db = db
+func Server_Start(port string) {
 
 	http.HandleFunc("/kv-get/", handle_Get)
 	http.HandleFunc("/kv-post", handle_Post)

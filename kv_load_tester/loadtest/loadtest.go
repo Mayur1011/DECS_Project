@@ -88,7 +88,7 @@ func (lg *LoadGenerator) generateKey(total_keys int, requestNum int) string {
 }
 
 func (lg *LoadGenerator) generateValue(size int) string {
-	const charset = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$%^&*()-_=+[]{}|;:',.<>?/"
+	const charset = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
 	b := make([]byte, size)
 	for i := range b {
 		b[i] = charset[rand.Intn(len(charset))]
@@ -145,8 +145,24 @@ func (lg *LoadGenerator) get_request(key string) (time.Duration, error) {
 
 	io.Copy(io.Discard, resp.Body)
 
+	// bodyBytes, err := io.ReadAll(resp.Body)
+	// if err != nil {
+	// 	return duration, fmt.Errorf("reading body failed: %v", err)
+	// }
 	if resp.StatusCode != 200 {
 		return duration, fmt.Errorf("GET failed with status: %d", resp.StatusCode)
+	} else {
+		// var response response_payload
+		// log.Printf("loadtest.go : resp.Body: %v", resp.Body)
+		// if err := json.Unmarshal(bodyBytes, &response); err != nil {
+		// 	return duration, fmt.Errorf("GET response decode failed: %v", err)
+		// }
+		// log.Printf("loadtest.go : GET body: %s", string(bodyBytes))
+		// err := json.NewDecoder(resp.Body).Decode(&response)
+		// if err != nil {
+		// 	return duration, fmt.Errorf("GET response decode failed: %v", err)
+		// }
+		// log.Printf("loadtest.go : GET Response: Key=%s, Value=%s, Source=%s", response.Key, response.Value, response.Source)
 	}
 
 	return duration, nil
@@ -290,13 +306,6 @@ func (lg *LoadGenerator) Start() {
 		}
 		log.Printf("Pre-filling of popular keys completed.")
 		time.Sleep(1 * time.Second)
-		log.Printf("Filling the cache...")
-		for i := 0; i < lg.no_of_popular_keys; i++ {
-			key := lg.generateKey(0, i)
-			lg.get_request(key)
-		}
-		log.Printf("Cache pre-filled with popular keys.")
-		time.Sleep(1 * time.Second)
 		log.Printf("Starting load test after pre-filling popular keys...")
 	}
 	if lg.workload_type == WorkloadGetAll {
@@ -385,7 +394,7 @@ func (lg *LoadGenerator) print_results(duration float64) {
 			return
 		}
 		cache_size, _ := strconv.Atoi(os.Getenv("CACHE_SIZE"))
-		entry := fmt.Sprintf("%d,%d,%d,%.2f,%.2f\n", lg.num_threads, lg.duration_seconds, cache_size, average_throughput, average_response_time)
+		entry := fmt.Sprintf("%d,%d,%d,%.2f,%.2f,%d\n", lg.num_threads, lg.duration_seconds, cache_size, average_throughput, average_response_time, lg.value_size)
 		if _, err := file.WriteString(entry); err != nil {
 			log.Printf("Error writing to get_all.txt: %v", err)
 		}

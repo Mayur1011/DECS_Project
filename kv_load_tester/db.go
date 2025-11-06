@@ -9,21 +9,23 @@ import (
 	// _ "github.com/go-sql-driver/mysql"
 )
 
-func DB_connect(host string, port int, user string, password string, dbname string) (*sql.DB, error) {
+var db *sql.DB
+
+func DB_connect(host string, port int, user string, password string, dbname string) (error) {
 	psql_info := fmt.Sprintf("host=%s port=%d user=%s password=%s dbname=%s sslmode=disable", host, port, user, password, dbname)
 	var err error
-	db, err := sql.Open("postgres", psql_info)
+	db, err = sql.Open("postgres", psql_info)
 	if err != nil {
-		return nil, fmt.Errorf("error opening database: %v", err)
+		return fmt.Errorf("error opening database: %v", err)
 	}
 	err = db.Ping()
 	if err != nil {
-		return nil, fmt.Errorf("error connecting to the database: %v", err)
+		return fmt.Errorf("error connecting to the database: %v", err)
 	}
-	return db, nil
+	return nil
 }
 
-func DB_create_table(db *sql.DB) error {
+func DB_create_table() error {
 	create_table_query := `
 	CREATE TABLE IF NOT EXISTS kvstore (
 	key VARCHAR(256) PRIMARY KEY,
@@ -44,7 +46,7 @@ func DB_create_table(db *sql.DB) error {
 	return nil
 }
 
-func DB_insert(db *sql.DB, key string, value string) error {
+func DB_insert(key string, value string) error {
 	log.Printf("db.go : Inserting key: %s with value length: %d", key, len(value))
 
 	insert_query := `
@@ -96,7 +98,7 @@ func DB_insert(db *sql.DB, key string, value string) error {
 // 	return nil
 // }
 
-func DB_get(db *sql.DB, key string) (string, error) {
+func DB_get(key string) (string, error) {
 	log.Printf("db.go : Retrieving value for key: %s from db", key)
 	get_query := `SELECT value FROM kvstore WHERE key = $1;`
 
@@ -112,7 +114,7 @@ func DB_get(db *sql.DB, key string) (string, error) {
 	return value, nil
 }
 
-func DB_delete(db *sql.DB, key string) error {
+func DB_delete(key string) error {
 	log.Printf("db.go : Deleting key: %s", key)
 	delete_query := `DELETE FROM kvstore WHERE key = $1;`
 
@@ -124,3 +126,172 @@ func DB_delete(db *sql.DB, key string) error {
 	// Delete from cache
 	return nil
 }
+
+
+
+
+
+// package main
+//
+// import (
+// 	"database/sql"
+// 	"fmt"
+// 	"log"
+// 	_ "github.com/lib/pq"
+// )
+//
+// var db *sql.DB
+//
+// func DB_connect(host string, port int, user string, password string, dbname string) error {
+// 	psql_info := fmt.Sprintf("host=%s port=%d user=%s password=%s dbname=%s sslmode=disable", 
+// 		host, port, user, password, dbname)
+// 	var err error
+// 	db, err = sql.Open("postgres", psql_info)
+// 	if err != nil {
+// 		return fmt.Errorf("error opening database: %v", err)
+// 	}
+//
+// 	// Minimize connection pooling - force more connection overhead
+// 	db.SetMaxOpenConns(1)
+// 	db.SetMaxIdleConns(0)
+//
+// 	err = db.Ping()
+// 	if err != nil {
+// 		return fmt.Errorf("error connecting to the database: %v", err)
+// 	}
+//
+// 	// Set aggressive settings at session level
+// 	queries := []string{
+// 		"SET synchronous_commit TO on",
+// 		"SET fsync TO on",
+// 		"SET work_mem TO '1MB'",
+// 		"SET temp_buffers TO '1MB'",
+// 	}
+//
+// 	for _, query := range queries {
+// 		_, err = db.Exec(query)
+// 		if err != nil {
+// 			log.Printf("Warning setting parameter: %v", err)
+// 		}
+// 	}
+//
+// 	return nil
+// }
+//
+// func DB_create_table() error {
+// 	create_table_query := `
+// 	CREATE TABLE IF NOT EXISTS kvstore (
+// 		key VARCHAR(256) PRIMARY KEY,
+// 		value TEXT NOT NULL
+// 	);`
+// 	_, err := db.Exec(create_table_query)
+// 	if err != nil {
+// 		return fmt.Errorf("error creating table: %v", err)
+// 	}
+// 	log.Println("db.go : Table 'kvstore' created or already exists")
+//
+// 	truncate_table_query := `TRUNCATE TABLE kvstore;`
+// 	_, err = db.Exec(truncate_table_query)
+// 	if err != nil {
+// 		return fmt.Errorf("error truncating table: %v", err)
+// 	}
+//
+// 	// Force checkpoint to flush everything to disk
+// 	_, _ = db.Exec("CHECKPOINT")
+//
+// 	log.Println("db.go : Table 'kvstore' truncated")
+// 	return nil
+// }
+//
+// func DB_insert(key string, value string) error {
+// 	log.Printf("db.go : Inserting key: %s with value length: %d", key, len(value))
+//
+// 	// Use explicit transaction
+// 	tx, err := db.Begin()
+// 	if err != nil {
+// 		return fmt.Errorf("error beginning transaction: %v", err)
+// 	}
+// 	defer tx.Rollback()
+//
+// 	// Force synchronous commit
+// 	_, err = tx.Exec("SET LOCAL synchronous_commit TO on")
+// 	if err != nil {
+// 		return fmt.Errorf("error setting synchronous_commit: %v", err)
+// 	}
+//
+// 	insert_query := `
+// 	INSERT INTO kvstore (key, value)
+// 	VALUES ($1, $2)
+// 	ON CONFLICT (key)
+// 	DO UPDATE SET value = EXCLUDED.value;`
+//
+// 	_, err = tx.Exec(insert_query, key, value)
+// 	if err != nil {
+// 		log.Printf("db.go : Error inserting key-value pair: %v", err)
+// 		return fmt.Errorf("error inserting key-value pair: %v", err)
+// 	}
+//
+// 	// Commit transaction - this forces fsync
+// 	err = tx.Commit()
+// 	if err != nil {
+// 		return fmt.Errorf("error committing transaction: %v", err)
+// 	}
+//
+// 	return nil
+// }
+//
+// // Super aggressive insert - forces checkpoint after every insert
+// func DB_insert_max_disk(key string, value string) error {
+// 	err := DB_insert(key, value)
+// 	if err != nil {
+// 		return err
+// 	}
+//
+// 	// Force checkpoint - this will massively increase disk writes
+// 	_, _ = db.Exec("CHECKPOINT")
+//
+// 	return nil
+// }
+//
+// func DB_get(key string) (string, error) {
+// 	log.Printf("db.go : Retrieving value for key: %s from db", key)
+//
+// 	get_query := `SELECT value FROM kvstore WHERE key = $1;`
+// 	var value string
+// 	err := db.QueryRow(get_query, key).Scan(&value)
+// 	if err != nil {
+// 		if err == sql.ErrNoRows {
+// 			return "", fmt.Errorf("key not found")
+// 		}
+// 		return "", fmt.Errorf("error retrieving value: %v", err)
+// 	}
+// 	return value, nil
+// }
+//
+// func DB_delete(key string) error {
+// 	log.Printf("db.go : Deleting key: %s", key)
+//
+// 	tx, err := db.Begin()
+// 	if err != nil {
+// 		return fmt.Errorf("error beginning transaction: %v", err)
+// 	}
+// 	defer tx.Rollback()
+//
+// 	_, err = tx.Exec("SET LOCAL synchronous_commit TO on")
+// 	if err != nil {
+// 		return fmt.Errorf("error setting synchronous_commit: %v", err)
+// 	}
+//
+// 	delete_query := `DELETE FROM kvstore WHERE key = $1;`
+// 	_, err = tx.Exec(delete_query, key)
+// 	if err != nil {
+// 		return fmt.Errorf("error deleting key-value pair: %v", err)
+// 	}
+//
+// 	err = tx.Commit()
+// 	if err != nil {
+// 		return fmt.Errorf("error committing transaction: %v", err)
+// 	}
+//
+// 	return nil
+// }

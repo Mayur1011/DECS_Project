@@ -30,4 +30,3 @@ plt.title('Cache Size vs Throughput and Response Time')
 plt.grid(True, which='both', linestyle='--', linewidth=0.5)
 plt.tight_layout()
 plt.show()
-

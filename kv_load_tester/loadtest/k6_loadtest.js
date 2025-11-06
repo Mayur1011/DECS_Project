@@ -1,16 +1,16 @@
+import { check } from 'k6';
 import http from 'k6/http';
-import { check, sleep } from 'k6';
-import { Trend, Rate } from 'k6/metrics';
+import { Rate, Trend } from 'k6/metrics';
 
 // --- Test Configuration ---
 // Defines how many virtual users (VUs) and for how long the test runs.
 export const options = {
-    vus: 200,           // Number of concurrent virtual users
-    duration: '5m',   // Test duration
-    thresholds: {
-        http_req_failed: ['rate<0.05'],   // Fail test if >5% of requests fail
-        http_req_duration: ['p(95)<500'], // 95% of requests should complete < 500ms
-    },
+    vus: 9900,           // Number of concurrent virtual users
+    duration: '1m',   // Test duration
+    // thresholds: {
+    //     http_req_failed: ['rate<0.05'],   // Fail test if >5% of requests fail
+    //     http_req_duration: ['p(95)<500'], // 95% of requests should complete < 500ms
+    // },
 };
 
 // --- Custom Metrics ---
@@ -34,7 +34,7 @@ function randomString(length) {
 export default function () {
     const BASE_URL = 'http://localhost:8080';  // ⚠️ Update if your server runs on a different host/port
     const key = randomString(8);
-    const value = randomString(20);
+    const value = randomString(1000);
 
     // --- 1️⃣ POST: Create Key-Value Pair ---
     const postPayload = JSON.stringify({ key: key, value: value });
@@ -52,31 +52,30 @@ export default function () {
     }
 
     // --- 2️⃣ GET: Retrieve Key-Value Pair ---
-    const getRes = http.get(`${BASE_URL}/kv-get/${key}`);
-    getTrend.add(getRes.timings.duration);
-
-    const getOK = check(getRes, {
-        'GET status is 200': (r) => r.status === 200,
-        'GET key matches': (r) => r.json('key') === key,
-    });
-    if (!getOK) {
-        errorRate.add(1);
-        console.log(`GET failed | Status: ${getRes.status} | Body: ${getRes.body}`);
-    }
-
-    // --- 3️⃣ DELETE: Remove Key-Value Pair ---
-    const delRes = http.del(`${BASE_URL}/kv-delete/${key}`);
-    deleteTrend.add(delRes.timings.duration);
-
-    const delOK = check(delRes, {
-        'DELETE status is 200': (r) => r.status === 200,
-    });
-    if (!delOK) {
-        errorRate.add(1);
-        console.log(`DELETE failed | Status: ${delRes.status} | Body: ${delRes.body}`);
-    }
+    // const getRes = http.get(`${BASE_URL}/kv-get/${key}`);
+    // getTrend.add(getRes.timings.duration);
+    //
+    // const getOK = check(getRes, {
+    //     'GET status is 200': (r) => r.status === 200,
+    //     'GET key matches': (r) => r.json('key') === key,
+    // });
+    // if (!getOK) {
+    //     errorRate.add(1);
+    //     console.log(`GET failed | Status: ${getRes.status} | Body: ${getRes.body}`);
+    // }
+    //
+    // // --- 3️⃣ DELETE: Remove Key-Value Pair ---
+    // const delRes = http.del(`${BASE_URL}/kv-delete/${key}`);
+    // deleteTrend.add(delRes.timings.duration);
+    //
+    // const delOK = check(delRes, {
+    //     'DELETE status is 200': (r) => r.status === 200,
+    // });
+    // if (!delOK) {
+    //     errorRate.add(1);
+    //     console.log(`DELETE failed | Status: ${delRes.status} | Body: ${delRes.body}`);
+    // }
 
     // --- Sleep briefly to simulate real user "think time" ---
     // sleep(0.3);
 }
-

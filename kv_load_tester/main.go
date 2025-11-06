@@ -25,7 +25,7 @@ func main() {
 	dbname := os.Getenv("DB_DB")
 
 	// var db_connect_err error
-	db, db_connect_err := DB_connect(host, port, user, password, dbname)
+	db_connect_err := DB_connect(host, port, user, password, dbname)
 	if db_connect_err != nil {
 		log.Fatalf("Failed to connect to database: %v", db_connect_err)
 	} else {
@@ -33,7 +33,7 @@ func main() {
 	}
 	defer db.Close()
 
-	create_table_err := DB_create_table(db)
+	create_table_err := DB_create_table()
 	if create_table_err != nil {
 		log.Fatalf("Failed to create table: %v", create_table_err)
 	} else {
@@ -41,8 +41,8 @@ func main() {
 	}
 
 	local_cache_size, _ := strconv.Atoi(os.Getenv("CACHE_SIZE"))
-	local_cache := Cache_Create(local_cache_size)
-	log.Printf("Cache of size %d created", local_cache.max_size)
+	Cache_Create(local_cache_size)
+	log.Printf("Cache of size %d created", local_cache_size)
 
-	Server_Start(os.Getenv("SERVER_PORT"), local_cache, db)
+	Server_Start(os.Getenv("SERVER_PORT"))
 }

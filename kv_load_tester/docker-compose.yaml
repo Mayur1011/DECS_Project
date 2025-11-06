@@ -1,3 +1,22 @@
+# services:
+#   db:
+#     image: postgres:latest
+#     cpuset: "3-5" 
+#     container_name: postgres_db
+#     restart: always
+#     env_file:
+#       - .env
+#     ports:
+#       - "5431:5432"
+#     volumes:
+#       - postgres_data:/var/lib/postgresql
+#
+# volumes:
+#   postgres_data:
+
+#
+#
+
 services:
   db:
     image: postgres:latest
@@ -8,8 +27,19 @@ services:
       - .env
     ports:
       - "5431:5432"
+    command: >
+      postgres
+      -c synchronous_commit=on
+      -c fsync=on
+      -c shared_buffers=128MB
+      -c wal_buffers=4MB
+      -c checkpoint_timeout=30s
+      -c effective_io_concurrency=1
+      -c work_mem=4MB
+      -c maintenance_work_mem=16MB
+      -c wal_level=replica
+      -c full_page_writes=on
     volumes:
       - postgres_data:/var/lib/postgresql
-
 volumes:
   postgres_data:
