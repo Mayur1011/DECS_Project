@@ -17,10 +17,9 @@ The system is organized into three main layers. Each client request flows sequen
    All persistent writes are committed to this layer to ensure data integrity and recovery.
 
 ### **Architecture Diagram**
-<img src="./images/system_architecture.png" alt="Architecture diagram" style="max-width:600px; width:50%; height:auto;" />
+<img src="./kv_load_tester/images/system_architecture.png" alt="Architecture diagram" style="max-width:600px; width:50%; height:auto;" />
 
 ## 🎯 Implementation
-
 
 
 #### **APIs**
