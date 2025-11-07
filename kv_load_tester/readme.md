@@ -3,7 +3,7 @@
 
 A multi-tier HTTP server with in-memory LRU caching and PostgreSQL.
 
-## System Architecture
+## 🧩 System Architecture
 
 The system is organized into three main layers. Each client request flows sequentially through these components:
 
@@ -16,13 +16,14 @@ The system is organized into three main layers. Each client request flows sequen
 3. **Database** : The **PostgreSQL** database layer provides durable and reliable storage for key-value data.
    All persistent writes are committed to this layer to ensure data integrity and recovery.
 
-### 🧩 Architecture Diagram
+### **Architecture Diagram**
 <img src="./images/system_architecture.png" alt="Architecture diagram" style="max-width:600px; width:50%; height:auto;" />
 
-## Implementation
+## 🎯 Implementation
 
 
-## APIs
+
+#### **APIs**
 
 #### Get a value corresponding to a key
 
@@ -55,7 +56,7 @@ The system is organized into three main layers. Each client request flows sequen
 | `key`      | `string` | **Required**. Key of key-value pair to delete |
 
 
-## Project Structure
+## 📁 Project Structure
 
 ```bash
 .
