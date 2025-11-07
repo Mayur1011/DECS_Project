@@ -32,7 +32,7 @@ The system is organized into three main layers. Each client request flows sequen
 
 | Parameter | Type     | Description                       |
 | :-------- | :------- | :-------------------------------- |
-| `key`      | `string` | **Required**. Key of key-value pair to fetch |
+| `key`      | `string` | **Required**. Key of the key-value pair to fetch |
 
 #### Insert a key-value pair
 
@@ -40,9 +40,9 @@ The system is organized into three main layers. Each client request flows sequen
   POST /kv-post
 ```
 
-| Parameter | Type     | Description                       |
-| :-------- | :------- | :-------------------------------- |
-| `key`      | `string` | **Required**. Key of key-value pair to fetch |
+| Parameter | Type     |
+| :-------- | :------- |
+| `key`      | `string` |
 
 #### Get a key-value pair
 
@@ -52,7 +52,7 @@ The system is organized into three main layers. Each client request flows sequen
 
 | Parameter | Type     | Description                       |
 | :-------- | :------- | :-------------------------------- |
-| `key`      | `string` | **Required**. Key of key-value pair to delete |
+| `key`      | `string` | **Required**. Key of the key-value pair to delete |
 
 
 ## 📁 Project Structure
@@ -60,13 +60,15 @@ The system is organized into three main layers. Each client request flows sequen
 ```bash
 .
 ├── loadtest         # Loadtesting
-├── main.go          # Application entry point
-├── server.go        # HTTP server and route handlers
-├── database.go      # PostgreSQL database operations
-├── cache.go         # LRU cache implementation
-├── go.mod           # Go module dependencies and module path
 ├── .env             # Environment configuration
-└── README.md        # Project documentation
+├── server.go        # HTTP server and route handlers
+├── cache.go         # LRU cache implementation
+├── db.go            # PostgreSQL database operations
+├── docker-compose.yaml            # docker compose file for docker-postgres configuration
+├── go.mod           # Go module dependencies and module path
+├── main.go          # Application entry point
+├── Makefile         # Makefile to build the project
+└── server.go        # HTTP server and route handlers
 ```
 
 ## 🛠️ Setup
