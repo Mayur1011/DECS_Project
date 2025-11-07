@@ -1,5 +1,3 @@
-.PHONY: build clean
-
 cores = 6,7
 
 build:

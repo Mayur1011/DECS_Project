@@ -127,9 +127,9 @@ func handle_Post(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(201)
 	json.NewEncoder(w).Encode(map[string]string{
+		// "key":    payload.Key,
+		// "value":  payload.Value,
 		"message": "Key-value pair created successfully",
-		// "key":     payload.Key,
-		// "value":   payload.Value,
 	})
 }
 

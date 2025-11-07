@@ -31,7 +31,7 @@ services:
       postgres
       -c synchronous_commit=on
       -c fsync=on
-      -c shared_buffers=128MB
+      -c shared_buffers=1MB
       -c wal_buffers=4MB
       -c checkpoint_timeout=30s
       -c effective_io_concurrency=1
