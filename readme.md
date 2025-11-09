@@ -59,7 +59,7 @@ This provides reliable database connectivity and supports safe concurrent access
 ## 📁 Project Structure
 ```bash
 .
-├── loadtest                       # Loadtesting
+├── loadtest/                      # Loadtesting
 ├── .env                           # Environment configuration
 ├── server.go                      # HTTP server and route handlers
 ├── cache.go                       # LRU cache implementation

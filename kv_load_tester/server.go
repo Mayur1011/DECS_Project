@@ -10,10 +10,6 @@ import (
 	"sync/atomic"
 )
 
-type Server struct {
-	requestCount uint64
-}
-
 type Request_payload struct {
 	Key   string `json:"key"`
 	Value string `json:"value"`
@@ -25,16 +21,17 @@ type Response_payload struct {
 	Source string `json:"source"`
 }
 
-var server = &Server{0}
+var request_count uint64 = 0
 
 func handle_Get(w http.ResponseWriter, r *http.Request) {
-	atomic.AddUint64(&server.requestCount, 1)
+	atomic.AddUint64(&request_count, 1)
 	if r.Method != http.MethodGet {
 		http.Error(w, "Invalid request method", http.StatusMethodNotAllowed)
 		return
 	}
 
 	key := strings.TrimPrefix(r.URL.Path, "/kv-get/")
+	// triming is not good approach.
 	if key == "" {
 		http.Error(w, "Key cannot be empty", http.StatusBadRequest)
 		return
@@ -43,7 +40,7 @@ func handle_Get(w http.ResponseWriter, r *http.Request) {
 	log.Printf("server.go : Searching for key: %s in cache", key)
 
 	found, value := Cache_Get(key)
-	log.Printf("server.go : Cache lookup for key: %s, value %s\n", key, value)
+	log.Printf("server.go : Cache lookup for key: %s, value: %s\n", key, value)
 	source := "cache"
 
 	if !found {
@@ -88,7 +85,7 @@ func handle_Get(w http.ResponseWriter, r *http.Request) {
 }
 
 func handle_Post(w http.ResponseWriter, r *http.Request) {
-	atomic.AddUint64(&server.requestCount, 1)
+	atomic.AddUint64(&request_count, 1)
 	if r.Method != "POST" {
 		http.Error(w, "Invalid request method", http.StatusMethodNotAllowed)
 		return
@@ -127,14 +124,14 @@ func handle_Post(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(201)
 	json.NewEncoder(w).Encode(map[string]string{
-		// "key":    payload.Key,
-		// "value":  payload.Value,
+		"key": payload.Key,
+		// "value":   payload.Value,
 		"message": "Key-value pair created successfully",
 	})
 }
 
 func handle_Delete(w http.ResponseWriter, r *http.Request) {
-	atomic.AddUint64(&server.requestCount, 1)
+	atomic.AddUint64(&request_count, 1)
 	if r.Method != http.MethodDelete {
 		http.Error(w, "Invalid request method", 405)
 		return
@@ -148,23 +145,31 @@ func handle_Delete(w http.ResponseWriter, r *http.Request) {
 
 	log.Printf("server.go : Deleting key: %s", key)
 
-	err := DB_delete(key)
+	deleted, err := DB_delete(key)
 	if err != nil {
 		http.Error(w, "Failed to delete key-value pair from database", 500)
 		return
 	}
 
-	Cache_Delete(key)
-	log.Printf("server.go : Key: %s deleted from cache", key)
-
 	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	json.NewEncoder(w).Encode(map[string]string{
-		"message": "Key-value pair deleted successfully",
-		"key":     key,
-	})
-}
 
+	if deleted == "key not found" {
+		// http.Error(w, "Key not found", 404)
+		w.WriteHeader(404)
+		json.NewEncoder(w).Encode(map[string]string{
+			"key":     key,
+			"message": "Key not found",
+		})
+	} else {
+		Cache_Delete(key)
+		w.WriteHeader(200)
+		json.NewEncoder(w).Encode(map[string]string{
+			"key":     key,
+			"message": "Key-value pair deleted successfully",
+		})
+	}
+
+}
 func Server_Start(port string) {
 
 	http.HandleFunc("/kv-get/", handle_Get)
