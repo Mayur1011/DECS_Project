@@ -84,7 +84,7 @@ Make sure the following are installed on your system:
 1. **Clone the repository**
    ```bash
    git clone https://github.com/Mayur1011/DECS_Project.git
-   cd DECS_Project/KV_LOAD_TESTER
+   cd DECS_Project/kv_load_tester
 2. **Build and start the server**
    ```
    make build

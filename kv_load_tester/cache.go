@@ -1,7 +1,7 @@
 package main
 
 import (
-	"log"
+	// "log"
 	"sync"
 )
 
@@ -114,16 +114,16 @@ func Cache_Get(key string) (bool, string) {
 
 	element, found := cache.items[key]
 	if found {
-		log.Printf("cache.go : Cache hit for key: %s", key)
-		log.Printf("cache.go : Cache size: %d", cache.lru_list.length)
+		// log.Printf("cache.go : Cache hit for key: %s", key)
+		// log.Printf("cache.go : Cache size: %d", cache.lru_list.length)
 		cache.hits++
 		cache.lru_list.move_To_Front(element)
 		// Cache_Print()
 		return true, element.data_val
 	}
 	cache.misses++
-	log.Printf("cache.go : Total misses so far: %d", cache.misses)
-	log.Printf("cache.go : Total hits so far: %d", cache.hits)
+	// log.Printf("cache.go : Total misses so far: %d", cache.misses)
+	// log.Printf("cache.go : Total hits so far: %d", cache.hits)
 	// Cache_Print()
 	return false, "No such key found in cache"
 }
@@ -132,7 +132,7 @@ func Cache_Insert(key string, value string) {
 	cache.mutex.Lock()
 	defer cache.mutex.Unlock()
 
-	log.Printf("cache.go : Inserting key: %s, value length: %d into cache", key, len(value))
+	// log.Printf("cache.go : Inserting key: %s, value length: %d into cache", key, len(value))
 
 	element, found := cache.items[key]
 	if found {
@@ -152,7 +152,7 @@ func Cache_Insert(key string, value string) {
 	}
 
 	if cache.max_size == 0 {
-		log.Printf("cache.go : Cache size is 0, not inserting into cache")
+		// log.Printf("cache.go : Cache size is 0, not inserting into cache")
 		return
 	}
 	new_node := &double_Linked_List_Node{
@@ -173,7 +173,7 @@ func Cache_Delete(key string) {
 	defer cache.mutex.Unlock()
 
 	if cache.lru_list.length == 0 {
-		log.Printf("cache.go : Cache is empty, cannot delete anything")
+		// log.Printf("cache.go : Cache is empty, cannot delete anything")
 		return
 	}
 
@@ -181,9 +181,9 @@ func Cache_Delete(key string) {
 	if found {
 		delete(cache.items, key)
 		cache.lru_list.remove(element)
-		log.Printf("cache.go : Deleted key: %s from cache", key)
+		// log.Printf("cache.go : Deleted key: %s from cache", key)
 	} else {
-		log.Printf("cache.go : No such key found in cache")
+		// log.Printf("cache.go : No such key found in cache")
 	}
 
 	// Cache_Print()

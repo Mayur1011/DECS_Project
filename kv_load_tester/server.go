@@ -37,20 +37,20 @@ func handle_Get(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	log.Printf("server.go : Searching for key: %s in cache", key)
+	// log.Printf("server.go : Searching for key: %s in cache", key)
 
 	found, value := Cache_Get(key)
-	log.Printf("server.go : Cache lookup for key: %s, value: %s\n", key, value)
+	// log.Printf("server.go : Cache lookup for key: %s, value: %s\n", key, value)
 	source := "cache"
 
 	if !found {
-		log.Printf("server.go : Searching for key: %s in db", key)
+		// log.Printf("server.go : Searching for key: %s in db", key)
 		var err error
 		value, err = DB_get(key)
 		if err != nil {
 			// TODO: Here there can be multiple error like key not found or db connection error.
 			if err == sql.ErrNoRows {
-				log.Printf("server.go : Key: %s not found in database.", key)
+				// log.Printf("server.go : Key: %s not found in database.", key)
 			}
 
 			http.Error(w, "Key not found", 404)
@@ -58,13 +58,13 @@ func handle_Get(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		source = "database"
-		log.Printf("server.go : Key: %s not found in cache. Retrieved from database.", key)
+		// log.Printf("server.go : Key: %s not found in cache. Retrieved from database.", key)
 		Cache_Insert(key, value)
-		log.Printf("server.go : Key: %s found in %s and inserted into cache.", key, source)
+		// log.Printf("server.go : Key: %s found in %s and inserted into cache.", key, source)
 	}
 
-	cache_size, hits, misses := Cache_Get_Details()
-	log.Printf("server.go : Cache Stats - Size: %d, Hits: %d, Misses: %d", cache_size, hits, misses)
+	// cache_size, hits, misses := Cache_Get_Details()
+	// log.Printf("server.go : Cache Stats - Size: %d, Hits: %d, Misses: %d", cache_size, hits, misses)
 
 	response := Response_payload{
 		Key:    key,
@@ -110,7 +110,7 @@ func handle_Post(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	log.Printf("server.go : Storing key: %s with value length: %d in db", payload.Key, len(payload.Value))
+	// log.Printf("server.go : Storing key: %s with value length: %d in db", payload.Key, len(payload.Value))
 
 	err = DB_insert(payload.Key, payload.Value)
 	if err != nil {
@@ -143,7 +143,7 @@ func handle_Delete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	log.Printf("server.go : Deleting key: %s", key)
+	// log.Printf("server.go : Deleting key: %s", key)
 
 	deleted, err := DB_delete(key)
 	if err != nil {
