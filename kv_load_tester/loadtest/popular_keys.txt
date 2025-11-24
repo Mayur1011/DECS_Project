@@ -147,3 +147,4 @@ no_of_threads, test_duration, no_of_popular_keys, average_throughput, average_re
 1024,300,1024,18246.25,52.97
 2048,300,1024,16426.55,119.71
 4096,300,1024,12392.80,316.87
+128,30,1024,41311.14,2.57
