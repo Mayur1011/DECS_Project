@@ -1,0 +1,22 @@
+2025/11/24 04:04:20 Starting load Testing...
+2025/11/24 04:04:20 Server URL: http://localhost:8080
+2025/11/24 04:04:20 Threads: 80
+2025/11/24 04:04:20 Duration: 300 seconds
+2025/11/24 04:04:20 Workload: put-all
+2025/11/24 04:04:20 Value Size: 1024 bytes
+
+============================================================
+LOAD TEST RESULTS
+============================================================
+Workload Type:           put-all
+Number of Threads:       80
+Test Duration:           300.56 seconds
+Value Size:              1024 bytes
+------------------------------------------------------------
+Successful Requests:     88589
+Failed Requests:         0
+Total Requests:          88589
+------------------------------------------------------------
+Average Throughput:      294.74 requests/second
+Average Response Time:   270.67 ms
+============================================================

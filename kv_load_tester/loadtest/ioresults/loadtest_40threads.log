@@ -1,0 +1,7 @@
+2025/11/24 04:54:39 Starting load Testing...
+2025/11/24 04:54:39 Server URL: http://localhost:8080
+2025/11/24 04:54:39 Threads: 40
+2025/11/24 04:54:39 Duration: 300 seconds
+2025/11/24 04:54:39 Workload: put-all
+2025/11/24 04:54:39 Value Size: 100000 bytes
+signal: interrupt

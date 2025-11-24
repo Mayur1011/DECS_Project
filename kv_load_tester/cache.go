@@ -27,11 +27,6 @@ type Cache struct {
 	misses   uint64
 }
 
-type CacheItem struct {
-	key   string
-	value string
-}
-
 var cache *Cache
 
 func Cache_Create(cache_size int) {

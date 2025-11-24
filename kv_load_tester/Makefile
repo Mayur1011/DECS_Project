@@ -8,7 +8,8 @@ build:
 	go mod tidy
 	
 	@echo "--- Running Go application ---"
-	taskset -c ${cores} go run .
+	go run .
+	# taskset -c ${cores} go run .
 
 clean:
 	@echo "--- Stopping and removing Docker Compose services ---"

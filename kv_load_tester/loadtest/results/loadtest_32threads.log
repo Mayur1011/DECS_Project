@@ -1,0 +1,23 @@
+2025/11/23 19:32:40 Starting load Testing...
+2025/11/23 19:32:40 Server URL: http://localhost:8080
+2025/11/23 19:32:40 Threads: 32
+2025/11/23 19:32:40 Duration: 300 seconds
+2025/11/23 19:32:40 Workload: get-popular
+2025/11/23 19:32:40 Value Size: 1024 bytes
+2025/11/23 19:32:40 No of Popular Keys: 1024
+
+============================================================
+LOAD TEST RESULTS
+============================================================
+Workload Type:           get-popular
+Number of Threads:       32
+Test Duration:           300.00 seconds
+Value Size:              1024 bytes
+------------------------------------------------------------
+Successful Requests:     6903390
+Failed Requests:         0
+Total Requests:          6903390
+------------------------------------------------------------
+Average Throughput:      23011.15 requests/second
+Average Response Time:   0.82 ms
+============================================================

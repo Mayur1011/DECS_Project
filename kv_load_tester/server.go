@@ -1,7 +1,7 @@
 package main
 
 import (
-	"database/sql"
+	// "database/sql"
 	"encoding/json"
 	"fmt"
 	"log"
@@ -49,9 +49,9 @@ func handle_Get(w http.ResponseWriter, r *http.Request) {
 		value, err = DB_get(key)
 		if err != nil {
 			// TODO: Here there can be multiple error like key not found or db connection error.
-			if err == sql.ErrNoRows {
+			// if err == sql.ErrNoRows {
 				// log.Printf("server.go : Key: %s not found in database.", key)
-			}
+			// }
 
 			http.Error(w, "Key not found", 404)
 			// http.Error(w, "Key not found", 200) // Returning 200 for load testing purposes
@@ -180,7 +180,6 @@ func Server_Start(port string) {
 	log.Println("Available endpoints:")
 	log.Println("  POST   /kv-post/        - Create key-value pair")
 	log.Println("  GET    /kv-get/{key}    - Read key-value pair")
-	log.Println("  DELETE /kv-delete/{key} - Delete key-value pair")
 
 	error := http.ListenAndServe(fmt.Sprintf(":%s", port), nil)
 	if error != nil {

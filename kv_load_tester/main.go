@@ -15,14 +15,14 @@ func main() {
 	if env_err != nil {
 		log.Fatalf("Error loading .env file: %v", env_err)
 	}
-	host := os.Getenv("DB_HOST")
-	port, port_err := strconv.Atoi(os.Getenv("DB_PORT"))
+	host := os.Getenv("POSTGRES_HOST")
+	port, port_err := strconv.Atoi(os.Getenv("POSTGRES_PORT"))
 	if port_err != nil {
 		log.Fatalf("Invalid port number: %v", port_err)
 	}
-	user := os.Getenv("DB_USER")
-	password := os.Getenv("DB_PASSWORD")
-	dbname := os.Getenv("DB_DB")
+	user := os.Getenv("POSTGRES_USER")
+	password := os.Getenv("POSTGRES_PASSWORD")
+	dbname := os.Getenv("POSTGRES_DB")
 
 	// var db_connect_err error
 	db_connect_err := DB_connect(host, port, user, password, dbname)

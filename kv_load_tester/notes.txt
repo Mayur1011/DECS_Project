@@ -13,3 +13,59 @@ post-all
 TODO:
 - On update in database, remove the entry from cache if present
 - Check for postgress commit
+
+
+
+
+
+
+Unread bodies break Go's persistent connections.
+
+
+
+The graph you provided is **highly realistic** and represents a classic, genuine pattern observed in computer science known as the **Universal Scalability Law (USL)**.
+
+To answer your question directly: **Yes, real-life systems behave exactly this way when they are not correctly tuned.**
+
+Here is the breakdown of why this graph is "normal" (physically predictable) but also a sign of a system that needs protection.
+
+### 1. The "Throughput Collapse" is Genuine
+Many people expect throughput to go up and then stay flat (plateau) once the CPU hits 100%. However, in your graph, throughput **drops** by ~50% after the peak (from ~23k to ~12k).
+
+* **Why this happens (The Coherency Penalty):**
+    When you have too many threads (4,096) fighting for a limited number of CPU cores, the CPU stops spending time *processing requests* and starts spending almost all its time *switching between threads*.
+    * **Context Switching:** The CPU has to save the state of Thread A, load Thread B, run it for a tiny bit, save it, load Thread C, etc.
+    * **Lock Contention:** Threads spend time waiting for access to shared memory (L1/L2 cache lines), effectively "fighting" each other rather than working.
+
+
+
+This curve is so famous in systems engineering that it has a mathematical formula (Gunther’s Universal Scalability Law). Your graph fits the **"Retrograde Scalability"** curve perfectly, where adding more resources (threads) actually makes the system slower.
+
+### 2. The "Hockey Stick" Latency is Normal
+Your latency graph shows the system is stable until a "knee" (around 128 threads) and then shoots up vertically.
+
+* **Real-Life Behavior:** This is exactly how queuing works (Little's Law). Once the CPU is full, every new request goes into a queue. If the queue fills up faster than the CPU can empty it, the wait time doesn't just grow linearly—it grows exponentially.
+* **The Danger Zone:** At 4,096 threads, your latency is 300ms+. In a real-life e-commerce system, this is where users start refreshing the page (adding *more* load) or abandoning the cart.
+
+### 3. The "Busy but Unproductive" CPU
+The most telling part of your graph is the bottom panel.
+* **Observation:** CPU utilization stays near 100% even while throughput crashes.
+* **Meaning:** The server is working extremely hard, but it's doing "wasteful" work (managing threads) rather than "useful" work (serving users). This is often called **"Thrashing."**
+
+### Comparison: Ideal vs. Real World
+
+| Feature | Ideal World (Theoretical) | Your Graph (Real Unbounded System) | Well-Tuned Production System |
+| :--- | :--- | :--- | :--- |
+| **Throughput** | Goes up, then stays flat forever. | Goes up, peaks, then **crashes** (The "Cliff"). | Goes up, hits a limit, and **rejects excess traffic** (Load Shedding). |
+| **Latency** | Stays low forever. | Spikes to infinity. | Rises slightly, then requests are rejected fast (Fail Fast). |
+
+
+
+### Verdict
+Your results are **genuine**. They show a system that:
+1.  Has an **optimal concurrency** of roughly **16-64 threads**.
+2.  Has **no safety limits** (backpressure) preventing it from spawning 4,000+ threads.
+
+**Actionable Insight:** In a real production environment, you would configure your application server (e.g., Tomcat, Jetty, Go) to **cap the thread pool at roughly 64-100 threads**. This forces requests to queue *outside* the CPU (or be rejected), keeping the CPU in its "Green Zone" (23,000 req/s) and preventing the crash down to 12,000 req/s.
+
+Would you like me to explain how to implement **Backpressure** or **Thread Pool Limits** to flatten this curve?

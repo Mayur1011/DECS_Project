@@ -1,0 +1,9 @@
+Linux 6.17.7-300.fc43.x86_64 (fedora) 	11/23/2025 	_x86_64_	(8 CPU)
+
+07:32:39 PM  CPU    %usr   %nice    %sys %iowait    %irq   %soft  %steal  %guest  %gnice   %idle
+07:37:39 PM    6   41.56    0.00   32.17    0.10    1.04   14.47    0.00    0.00    0.00   10.67
+07:37:39 PM    7   41.47    0.00   32.67    0.09    1.04   14.77    0.00    0.00    0.00    9.96
+
+Average:     CPU    %usr   %nice    %sys %iowait    %irq   %soft  %steal  %guest  %gnice   %idle
+Average:       6   41.56    0.00   32.17    0.10    1.04   14.47    0.00    0.00    0.00   10.67
+Average:       7   41.47    0.00   32.67    0.09    1.04   14.77    0.00    0.00    0.00    9.96

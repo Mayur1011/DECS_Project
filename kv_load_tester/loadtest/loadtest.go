@@ -42,9 +42,7 @@ type WorkloadType string
 
 const (
 	WorkloadPutAll     WorkloadType = "put-all"
-	WorkloadGetAll     WorkloadType = "get-all"
 	WorkloadGetPopular WorkloadType = "get-popular"
-	WorkloadMixed      WorkloadType = "mixed"
 )
 
 type LoadGenerator struct {
@@ -74,19 +72,6 @@ func NewLoadGenerator(serverURL string, num_threads int, duration int, workload 
 	}
 }
 
-func (lg *LoadGenerator) generateKey(total_keys int, requestNum int) string {
-	// log.Printf("Generating key for request number: %d and total_keys %d", requestNum, total_keys)
-	switch lg.workload_type {
-	case WorkloadGetPopular:
-		return fmt.Sprintf("%d", requestNum%lg.no_of_popular_keys)
-	case WorkloadGetAll:
-		// log.Printf("Generating key for get-all workload: %d", requestNum%total_keys)
-		return fmt.Sprintf("%d", requestNum%total_keys)
-	default:
-		return fmt.Sprintf("%d_%d", total_keys, requestNum)
-	}
-}
-
 func (lg *LoadGenerator) generateValue(size int) string {
 	const charset = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
 	b := make([]byte, size)
@@ -112,7 +97,7 @@ func (lg *LoadGenerator) post_request(key, value string) (time.Duration, error) 
 		fmt.Sprintf("%s/kv-post", lg.serverURL),
 		"application/json",
 		bytes.NewBuffer(jsonData),
-	)
+		)
 	duration := time.Since(startTime)
 
 	if err != nil {
@@ -121,9 +106,9 @@ func (lg *LoadGenerator) post_request(key, value string) (time.Duration, error) 
 	defer resp.Body.Close()
 
 	/*
-		If i dont read all the respoonse body there is still unread data left in the TCP stream. So there is some data means Go's HTTP client cannot reuse that connection because the stream is "dirty" or incomplete.
-		TODO: Why ? Doesnt go override the previous response body when new request is made on same connection ?
-	*/
+If i dont read all the respoonse body there is still unread data left in the TCP stream. So there is some data means Go's HTTP client cannot reuse that connection because the stream is "dirty" or incomplete.
+TODO: Why ? Doesnt go override the previous response body when new request is made on same connection ?
+*/
 	io.Copy(io.Discard, resp.Body)
 
 	if resp.StatusCode != 201 {
@@ -168,30 +153,6 @@ func (lg *LoadGenerator) get_request(key string) (time.Duration, error) {
 	return duration, nil
 }
 
-func (lg *LoadGenerator) delete_request(key string) (time.Duration, error) {
-	req, err := http.NewRequest(http.MethodDelete, fmt.Sprintf("%s/kv-delete/%s", lg.serverURL, key), nil)
-	if err != nil {
-		return 0, err
-	}
-
-	startTime := time.Now()
-	resp, err := lg.httpClient.Do(req)
-	duration := time.Since(startTime)
-
-	if err != nil {
-		return duration, err
-	}
-	defer resp.Body.Close()
-
-	io.Copy(io.Discard, resp.Body)
-
-	if resp.StatusCode != 200 {
-		return duration, fmt.Errorf("DELETE failed with status: %d", resp.StatusCode)
-	}
-
-	return duration, nil
-}
-
 func (lg *LoadGenerator) update_metrics(duration time.Duration, request_status bool) {
 	// Update metrics based on request status
 	if request_status {
@@ -209,10 +170,7 @@ func (lg *LoadGenerator) handle_client(threadID int) {
 	defer lg.wg.Done()
 
 	request_num := 0
-	// rnd := rand.New(rand.NewSource(time.Now().UnixNano() + int64(threadID)))
-	//
-	// keys_for_mixed := make([]string, 0)
-	// cache_size, _ := strconv.Atoi(os.Getenv("CACHE_SIZE"))
+	value := lg.generateValue(lg.value_size)
 
 	for {
 		select {
@@ -222,60 +180,25 @@ func (lg *LoadGenerator) handle_client(threadID int) {
 			var duration time.Duration
 			var err error
 
-			// key := lg.generateKey(threadID, request_num)
-			value := lg.generateValue(lg.value_size)
-
 			switch lg.workload_type {
 			case WorkloadPutAll:
 				// IO load : Inserting multiple key-value pairs into db
-				key := lg.generateKey(threadID, request_num)
+				// key := lg.generateKey(threadID, request_num)
+				key := fmt.Sprintf("%d_%d", threadID, request_num)
 				duration, err = lg.post_request(key, value)
-			case WorkloadGetAll:
-				// IO bound: Multiple reads from db
-				// Adding some kv pairs to db first
-				// for i := 0; i < cache_size; i++ {
-				// 	_, err := lg.post_request(lg.generateKey(threadID, i), lg.generateValue(lg.value_size))
-				// 	if err != nil {
-				// 		log.Printf("Error pre-filling cache: %v", err)
-				// 	}
-				// }
-				// time.Sleep(1 * time.Second)
-				// log.Printf("Thread %d: Generating key for get-all workload: request num %d and cache_size %d", threadID, request_num, cache_size)
-				max_entries := 5000
-				key := lg.generateKey(max_entries, request_num)
-				// log.Printf("Generated key for get-all workload: %s", key)
-				duration, err = lg.get_request(key)
+				if err != nil {
+					log.Printf("Thread %d: Error posting key %s: %v", threadID, key, err)
+				}
 			case WorkloadGetPopular:
 				// CPU/Memory bound: Cache hits
 				// First I need to fill the cache with popular keys (Dont forget to check the cache size in server)
 				// Now before starting to send get requests, i need to fill the cache
 				// In my current implementation.  I will pre-fill the popular keys before starting the load test
-				key := lg.generateKey(0, request_num)
+				key := strconv.Itoa(rand.Intn(lg.no_of_popular_keys))
 				duration, err = lg.get_request(key)
-			case WorkloadMixed:
-				// operation := rnd.Intn(100)
-				// if operation < 60 {
-				// 	if len(keys_for_mixed) > 0 {
-				// 		key = keys_for_mixed[rnd.Intn(len(keys_for_mixed))]
-				// 	}
-				// 	duration, err = lg.get_request(key)
-				// } else if operation < 85 {
-				// 	duration, err = lg.post_request(key, value)
-				// 	keys_for_mixed = append(keys_for_mixed, key)
-				// } else {
-				// 	if len(keys_for_mixed) > 0 {
-				// 		key = keys_for_mixed[rnd.Intn(len(keys_for_mixed))]
-				// 	}
-				// 	duration, err = lg.delete_request(key)
-				// 	if err != nil {
-				// 		for i, k := range keys_for_mixed {
-				// 			if k == key {
-				// 				keys_for_mixed = append(keys_for_mixed[:i], keys_for_mixed[i+1:]...)
-				// 				break
-				// 			}
-				// 		}
-				// 	}
-				// }
+				if err != nil {
+					log.Printf("Thread %d: Error getting popular key %s: %v", threadID, key, err)
+				}
 			}
 
 			lg.update_metrics(duration, err == nil)
@@ -290,6 +213,11 @@ func (lg *LoadGenerator) handle_client(threadID int) {
 }
 
 func (lg *LoadGenerator) Start() {
+	rand.Seed(time.Now().UnixNano())
+	err := godotenv.Load("../.env")
+	if err != nil {
+		log.Printf("Error leading .env file: %v", err)
+	}
 	log.Printf("Starting load Testing...")
 	log.Printf("Server URL: %s", lg.serverURL)
 	log.Printf("Threads: %d", lg.num_threads)
@@ -297,29 +225,20 @@ func (lg *LoadGenerator) Start() {
 	log.Printf("Workload: %s", lg.workload_type)
 	log.Printf("Value Size: %d bytes", lg.value_size)
 	if lg.workload_type == WorkloadGetPopular {
+		if lg.no_of_popular_keys == 0 {
+			lg.no_of_popular_keys, _ = strconv.Atoi(os.Getenv("CACHE_SIZE"))
+		}
 		log.Printf("No of Popular Keys: %d", lg.no_of_popular_keys)
-		log.Printf("Pre-filling popular keys...")
+		// log.Printf("Pre-filling popular keys...")
 		for i := 0; i < lg.no_of_popular_keys; i++ {
-			key := lg.generateKey(0, i)
+			key := strconv.Itoa(i)
+			// key := strconv.Itoa(rand.Intn(lg.no_of_popular_keys + 1))
 			value := lg.generateValue(lg.value_size)
 			lg.post_request(key, value)
 		}
-		log.Printf("Pre-filling of popular keys completed.")
+		// log.Printf("Pre-filling of popular keys completed.")
 		time.Sleep(1 * time.Second)
-		log.Printf("Starting load test after pre-filling popular keys...")
-	}
-	if lg.workload_type == WorkloadGetAll {
-		log.Printf("Prefilling some data for get-all workload...")
-		// cache_size, _ := strconv.Atoi(os.Getenv("CACHE_SIZE"))
-		for i := 0; i < 5000; i++ {
-			_, err := lg.post_request(strconv.Itoa(i), lg.generateValue(lg.value_size))
-			if err != nil {
-				log.Printf("Error pre-filling get-all data: %v", err)
-			}
-		}
-		log.Printf("Pre-filling for get-all workload completed.")
-		time.Sleep(1 * time.Second)
-		log.Printf("Starting load test after pre-filling get-all data...")
+		// log.Printf("Starting load test after pre-filling popular keys...")
 	}
 
 	startTime := time.Now()
@@ -380,24 +299,6 @@ func (lg *LoadGenerator) print_results(duration float64) {
 		if _, err := file.WriteString(entry); err != nil {
 			log.Printf("Error writing to put_all.txt: %v", err)
 		}
-	case WorkloadGetAll:
-		file, err := os.OpenFile("get_all.txt", os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
-		if err != nil {
-			log.Printf("Error opening get_all.txt: %v", err)
-			return
-		}
-		defer file.Close()
-
-		err = godotenv.Load("../.env")
-		if err != nil {
-			log.Printf("Error loading .env file: %v", err)
-			return
-		}
-		cache_size, _ := strconv.Atoi(os.Getenv("CACHE_SIZE"))
-		entry := fmt.Sprintf("%d,%d,%d,%.2f,%.2f,%d\n", lg.num_threads, lg.duration_seconds, cache_size, average_throughput, average_response_time, lg.value_size)
-		if _, err := file.WriteString(entry); err != nil {
-			log.Printf("Error writing to get_all.txt: %v", err)
-		}
 	case WorkloadGetPopular:
 		file, err := os.OpenFile("popular_keys.txt", os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
 		if err != nil {
@@ -410,18 +311,6 @@ func (lg *LoadGenerator) print_results(duration float64) {
 		if _, err := file.WriteString(entry); err != nil {
 			log.Printf("Error writing to popular_keys.txt: %v", err)
 		}
-	case WorkloadMixed:
-		file, err := os.OpenFile("mixed.txt", os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
-		if err != nil {
-			log.Printf("Error opening mixed.txt: %v", err)
-			return
-		}
-		defer file.Close()
-
-		entry := fmt.Sprintf("%d,%d,%.2f,%.2f\n", lg.num_threads, lg.duration_seconds, average_throughput, average_response_time)
-		if _, err := file.WriteString(entry); err != nil {
-			log.Printf("Error writing to mixed.txt: %v", err)
-		}
 	}
 }
 
@@ -430,22 +319,20 @@ func main() {
 	serverURL := flag.String("url", "http://localhost:8080", "Server URL")
 	num_threads := flag.Int("threads", 10, "Number of concurrent client threads")
 	duration := flag.Int("duration", 60, "Test duration in seconds (default: 300 = 5 minutes)")
-	workload := flag.String("workload", "get-popular", "Workload type: put-all, get-all, get-popular, mixed")
-	popularKeys := flag.Int("popular-keys", 100, "Number of popular keys for get-popular workload")
+	workload := flag.String("workload", "get-popular", "Workload type: put-all, get-popular")
+	popularKeys := flag.Int("popular-keys", 0, "Number of popular keys for get-popular workload")
 	value_size := flag.Int("value-size", 1024, "Size of values in bytes")
 
 	flag.Parse()
 
 	validWorkloads := map[string]WorkloadType{
 		"put-all":     WorkloadPutAll,
-		"get-all":     WorkloadGetAll,
 		"get-popular": WorkloadGetPopular,
-		"mixed":       WorkloadMixed,
 	}
 
 	workload_type, ok := validWorkloads[*workload]
 	if !ok {
-		log.Fatalf("Invalid workload type: %s. Valid options: put-all, get-all, get-popular, mixed", *workload)
+		log.Fatalf("Invalid workload type: %s. Valid options: put-all, get-popular", *workload)
 	}
 
 	lg := NewLoadGenerator(*serverURL, *num_threads, *duration, workload_type, *popularKeys, *value_size)
