@@ -1,13 +1,14 @@
-// package main
-//
-// import (
-// 	"database/sql"
-// 	"fmt"
-// 	"log"
-//
-// 	_ "github.com/lib/pq"
-// 	// _ "github.com/go-sql-driver/mysql"
-// )
+package database
+
+import (
+	"database/sql"
+	"fmt"
+	"log"
+
+	_ "github.com/lib/pq"
+	// _ "github.com/go-sql-driver/mysql"
+)
+
 //
 // var db *sql.DB
 //
@@ -151,16 +152,6 @@
 // 	// log.Printf("db.go : Key %s deleted successfully", key)
 // 	return "key deleted", nil
 // }
-
-package main
-
-import (
-	"database/sql"
-	"fmt"
-	"log"
-
-	_ "github.com/lib/pq"
-)
 
 var db *sql.DB
 

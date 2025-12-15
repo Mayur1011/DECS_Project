@@ -1,4 +1,4 @@
-module kv_load_tester
+module github.com/mayur/kv_load_tester
 
 go 1.24.9
 

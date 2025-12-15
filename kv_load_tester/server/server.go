@@ -1,12 +1,17 @@
-package main
+package server
 
 import (
+	"os"
 	"encoding/json"
-	"fmt"
 	"log"
 	"net/http"
 	"strings"
 	"sync/atomic"
+	"github.com/joho/godotenv"
+
+
+	"github.com/mayur/kv_load_tester/cache"
+	"github.com/mayur/kv_load_tester/database"
 )
 
 type Request_payload struct {
@@ -36,12 +41,12 @@ func handle_Get(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	found, value := Cache_Get(key)
+	found, value := cache.Cache_Get(key)
 	source := "cache"
 
 	if !found {
 		var err error
-		value, err = DB_get(key)
+		value, err = database.DB_get(key)
 		if err != nil {
 			// TODO: Here there can be multiple error like key not found or db connection error.
 			// if err == sql.ErrNoRows {
@@ -51,7 +56,7 @@ func handle_Get(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		source = "database"
-		Cache_Insert(key, value)
+		cache.Cache_Insert(key, value)
 	}
 
 	response := Response_payload{
@@ -96,13 +101,13 @@ func handle_Post(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	err = DB_insert(payload.Key, payload.Value)
+	err = database.DB_insert(payload.Key, payload.Value)
 	if err != nil {
 		http.Error(w, "Failed to store key-value pair in database", http.StatusInternalServerError)
 		return
 	}
 
-	Cache_Insert(payload.Key, payload.Value)
+	cache.Cache_Insert(payload.Key, payload.Value)
 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(201)
@@ -125,7 +130,7 @@ func handle_Delete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	deleted, err := DB_delete(key)
+	deleted, err := database.DB_delete(key)
 	if err != nil {
 		http.Error(w, "Failed to delete key-value pair from database", 500)
 		return
@@ -140,28 +145,54 @@ func handle_Delete(w http.ResponseWriter, r *http.Request) {
 			"message": "Key not found",
 		})
 	} else {
-		Cache_Delete(key)
+		cache.Cache_Delete(key)
 		w.WriteHeader(200)
 		json.NewEncoder(w).Encode(map[string]string{
 			"key":     key,
 			"message": "Key-value pair deleted successfully",
 		})
 	}
-
 }
-func Server_Start(port string) {
 
-	http.HandleFunc("/kv-get/", handle_Get)
-	http.HandleFunc("/kv-post", handle_Post)
-	http.HandleFunc("/kv-delete/", handle_Delete)
+func startServer(port string) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/kv-get/", handle_Get)
+	mux.HandleFunc("/kv-post", handle_Post)
+	mux.HandleFunc("/kv-delete/", handle_Delete)
 
-	log.Printf("Server starting on port %s", port)
+	log.Printf("server/server.go : Starting server on port %s", port)
+	httpErr := http.ListenAndServe(":"+port, mux)
+	if httpErr != nil {
+		log.Fatalf("server/server.go : Failed to start server on port %s: %v", port, httpErr)
+	}
+}
+
+func Init() {
+	envErr := godotenv.Load(".env")
+	if envErr != nil {
+		log.Fatalf("Error loading .env file: %v", envErr)
+	}
+
+	server1Port := os.Getenv("BACKEND_SERVER1_PORT")
+	server2Port := os.Getenv("BACKEND_SERVER2_PORT")
+
+	if server1Port == "" {
+		server1Port = "8081"
+		log.Printf("server/server.go : BACKEND_SERVER1_PORT not set. Using default port %s", server1Port)
+	}
+
+	if server2Port == "" {
+		server2Port = "8082"
+		log.Printf("server/server.go : BACKEND_SERVER2_PORT not set. Using default port %s", server2Port)
+	}
+
 	log.Println("Available endpoints:")
 	log.Println("  POST   /kv-post/        - Create key-value pair")
 	log.Println("  GET    /kv-get/{key}    - Read key-value pair")
+	log.Println("  DELETE /kv-delete/{key} - Delete key-value pair")
 
-	error := http.ListenAndServe(fmt.Sprintf(":%s", port), nil)
-	if error != nil {
-		log.Fatalf("server.go : Failed to start server: %v", error)
-	}
+	go startServer(server1Port)
+	go startServer(server2Port)
+	
+	select {}
 }
