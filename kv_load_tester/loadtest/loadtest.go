@@ -97,7 +97,7 @@ func (lg *LoadGenerator) post_request(key, value string) (time.Duration, error) 
 		fmt.Sprintf("%s/kv-post", lg.serverURL),
 		"application/json",
 		bytes.NewBuffer(jsonData),
-		)
+	)
 	duration := time.Since(startTime)
 
 	if err != nil {
@@ -106,9 +106,9 @@ func (lg *LoadGenerator) post_request(key, value string) (time.Duration, error) 
 	defer resp.Body.Close()
 
 	/*
-If i dont read all the respoonse body there is still unread data left in the TCP stream. So there is some data means Go's HTTP client cannot reuse that connection because the stream is "dirty" or incomplete.
-TODO: Why ? Doesnt go override the previous response body when new request is made on same connection ?
-*/
+		If i dont read all the respoonse body there is still unread data left in the TCP stream. So there is some data means Go's HTTP client cannot reuse that connection because the stream is "dirty" or incomplete.
+		TODO: Why ? Doesnt go override the previous response body when new request is made on same connection ?
+	*/
 	io.Copy(io.Discard, resp.Body)
 
 	if resp.StatusCode != 201 {

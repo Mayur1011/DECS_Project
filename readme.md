@@ -3,7 +3,7 @@
 
 A multi-tier HTTP server with in-memory LRU caching and PostgreSQL.
 
-## 🧩 System Architecture
+## 🧩 System Architecture 
 
 The system is organized into three main layers. Each client request flows sequentially through these components:
 

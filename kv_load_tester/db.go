@@ -18,7 +18,7 @@
 // 	if err != nil {
 // 		return fmt.Errorf("error opening database: %v", err)
 // 	}
-// 	db.SetMaxOpenConns(200) 
+// 	db.SetMaxOpenConns(200)
 //     db.SetMaxIdleConns(50)
 // 	err = db.Ping()
 // 	if err != nil {
@@ -152,10 +152,6 @@
 // 	return "key deleted", nil
 // }
 
-
-
-
-
 package main
 
 import (
@@ -169,7 +165,7 @@ import (
 var db *sql.DB
 
 func DB_connect(host string, port int, user string, password string, dbname string) error {
-	psql_info := fmt.Sprintf("host=%s port=%d user=%s password=%s dbname=%s sslmode=disable", 
+	psql_info := fmt.Sprintf("host=%s port=%d user=%s password=%s dbname=%s sslmode=disable",
 		host, port, user, password, dbname)
 	var err error
 	db, err = sql.Open("postgres", psql_info)
@@ -179,7 +175,7 @@ func DB_connect(host string, port int, user string, password string, dbname stri
 
 	// CRITICAL: Limit connections to reduce CPU contention
 	// Use fewer connections than threads to create queuing
-	db.SetMaxOpenConns(10)  // Much lower than your thread count
+	db.SetMaxOpenConns(10) // Much lower than your thread count
 	db.SetMaxIdleConns(10)
 	db.SetConnMaxLifetime(0)
 	db.SetConnMaxIdleTime(0)
@@ -249,6 +245,7 @@ func DB_insert(key string, value string) error {
 
 	return nil
 }
+
 // EXTREME DISK-BOUND: Forces checkpoint after every insert
 // WARNING: This will be VERY slow but maximizes disk writes
 func DB_insert_extreme_disk(key string, value string) error {

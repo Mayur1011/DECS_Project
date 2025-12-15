@@ -1,7 +1,6 @@
 package main
 
 import (
-	// "database/sql"
 	"encoding/json"
 	"fmt"
 	"log"
@@ -37,14 +36,10 @@ func handle_Get(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// log.Printf("server.go : Searching for key: %s in cache", key)
-
 	found, value := Cache_Get(key)
-	// log.Printf("server.go : Cache lookup for key: %s, value: %s\n", key, value)
 	source := "cache"
 
 	if !found {
-		// log.Printf("server.go : Searching for key: %s in db", key)
 		var err error
 		value, err = DB_get(key)
 		if err != nil {
@@ -52,27 +47,18 @@ func handle_Get(w http.ResponseWriter, r *http.Request) {
 			// if err == sql.ErrNoRows {
 				// log.Printf("server.go : Key: %s not found in database.", key)
 			// }
-
 			http.Error(w, "Key not found", 404)
-			// http.Error(w, "Key not found", 200) // Returning 200 for load testing purposes
 			return
 		}
 		source = "database"
-		// log.Printf("server.go : Key: %s not found in cache. Retrieved from database.", key)
 		Cache_Insert(key, value)
-		// log.Printf("server.go : Key: %s found in %s and inserted into cache.", key, source)
 	}
-
-	// cache_size, hits, misses := Cache_Get_Details()
-	// log.Printf("server.go : Cache Stats - Size: %d, Hits: %d, Misses: %d", cache_size, hits, misses)
 
 	response := Response_payload{
 		Key:    key,
 		Value:  value,
 		Source: source,
 	}
-
-	// log.Printf("server.go : Returning key: %s with value: %s from %s", response.Key, response.Value, response.Source)
 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(200)
@@ -110,22 +96,18 @@ func handle_Post(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// log.Printf("server.go : Storing key: %s with value length: %d in db", payload.Key, len(payload.Value))
-
 	err = DB_insert(payload.Key, payload.Value)
 	if err != nil {
 		http.Error(w, "Failed to store key-value pair in database", http.StatusInternalServerError)
 		return
 	}
 
-	// I think we should'nt store the new value in cache. Store it only when it is requested.
 	Cache_Insert(payload.Key, payload.Value)
 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(201)
 	json.NewEncoder(w).Encode(map[string]string{
 		"key": payload.Key,
-		// "value":   payload.Value,
 		"message": "Key-value pair created successfully",
 	})
 }
@@ -143,8 +125,6 @@ func handle_Delete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// log.Printf("server.go : Deleting key: %s", key)
-
 	deleted, err := DB_delete(key)
 	if err != nil {
 		http.Error(w, "Failed to delete key-value pair from database", 500)
@@ -154,7 +134,6 @@ func handle_Delete(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 
 	if deleted == "key not found" {
-		// http.Error(w, "Key not found", 404)
 		w.WriteHeader(404)
 		json.NewEncoder(w).Encode(map[string]string{
 			"key":     key,
@@ -185,6 +164,4 @@ func Server_Start(port string) {
 	if error != nil {
 		log.Fatalf("server.go : Failed to start server: %v", error)
 	}
-
-	// TODO: Table clean up after shutdown. I close the server with SIGINT so i need to add truncate logic in to that handler. For now I just truncate at the start of the server when creating the table.
 }
