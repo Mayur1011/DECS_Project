@@ -93,8 +93,8 @@ func Init(){
 
 	http.HandleFunc("/", lb.routeRequest);
 
-	startErr := http.ListenAndServe(":" + loadBalancerPort, nil)
-	if startErr != nil {
-		log.Fatalf("loadbalancer/loadbalancer.go: Failed to start load balancer: %v", startErr)
+	startServerErr := http.ListenAndServe(":" + loadBalancerPort, nil)
+	if startServerErr != nil {
+		log.Fatalf("loadbalancer/loadbalancer.go: Failed to start load balancer: %v", startServerErr)
 	}
 }
