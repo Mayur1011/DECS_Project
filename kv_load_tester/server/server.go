@@ -175,6 +175,7 @@ func Init() {
 
 	server1Port := os.Getenv("BACKEND_SERVER1_PORT")
 	server2Port := os.Getenv("BACKEND_SERVER2_PORT")
+	server3Port := os.Getenv("BACKEND_SERVER3_PORT")
 
 	if server1Port == "" {
 		server1Port = "8081"
@@ -186,6 +187,11 @@ func Init() {
 		log.Printf("server/server.go : BACKEND_SERVER2_PORT not set. Using default port %s", server2Port)
 	}
 
+	if server3Port == "" {
+		server3Port = "8083"
+		log.Printf("server/server.go : BACKEND_SERVER3_PORT not set. Using default port %s", server3Port)
+	}
+
 	log.Println("Available endpoints:")
 	log.Println("  POST   /kv-post/        - Create key-value pair")
 	log.Println("  GET    /kv-get/{key}    - Read key-value pair")
@@ -193,6 +199,7 @@ func Init() {
 
 	go startServer(server1Port)
 	go startServer(server2Port)
+	go startServer(server3Port)
 	
 	select {}
 }

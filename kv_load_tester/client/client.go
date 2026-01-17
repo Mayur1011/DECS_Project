@@ -131,7 +131,6 @@ func handle_client(threadID int, num_requests int, operation_type int) {
 		case UPDATE:
 			// Implement UPDATE request handling here
 		default:
-			break
 		}
 	}
 }

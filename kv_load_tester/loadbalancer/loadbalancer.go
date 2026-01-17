@@ -28,9 +28,9 @@ func (lb *loadBalancer) getNextBackend() string {
 }
 
 func (lb* loadBalancer) routeRequest(w http.ResponseWriter, r *http.Request) {
-	log.Printf("loadbalancer/loadbalancer.go: Received request : %s %s", r.Method, r.URL.Path)
+	// log.Printf("loadbalancer/loadbalancer.go: Received request : %s %s", r.Method, r.URL.Path)
 	lb.proxy.ServeHTTP(w, r)
-	log.Printf("loadbalancer/loadbalancer.go: Forwarded request to backend server")
+	// log.Printf("loadbalancer/loadbalancer.go: Forwarded request to backend server")
 }
 
 func Init(){
@@ -48,6 +48,7 @@ func Init(){
 
 	backendServer1 := os.Getenv("BACKEND_SERVER1_PORT")
 	backendServer2 := os.Getenv("BACKEND_SERVER2_PORT")
+	backendServer3 := os.Getenv("BACKEND_SERVER3_PORT")
 
 	if backendServer1 == "" {
 		backendServer1 = "8081"
@@ -57,12 +58,17 @@ func Init(){
 		backendServer2 = "8082"
 		log.Println("loadbalancer/loadbalancer.go: server 2 port not set. Using default port 8082")
 	}
+	if backendServer3 == "" {
+		backendServer3 = "8083"
+		log.Println("loadbalancer/loadbalancer.go: server 3 port not set. Using default port 8083")
+	}
 
 	// Setup the load balancer with the backend address.
 	// So that the load balancer can forward requests to them.
 	backendServers := []string {
 		"http://localhost:" + backendServer1,
 		"http://localhost:" + backendServer2,
+		"http://localhost:" + backendServer3,
 	}
 
 	lb := &loadBalancer {
