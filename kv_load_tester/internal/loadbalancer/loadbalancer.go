@@ -9,7 +9,7 @@ import (
 	"sync"
 
 	"github.com/joho/godotenv"
-) 
+)
 
 type loadBalancer struct {
 	proxy                *httputil.ReverseProxy
@@ -27,58 +27,42 @@ func (lb *loadBalancer) getNextBackend() string {
 	return backend
 }
 
-func (lb* loadBalancer) routeRequest(w http.ResponseWriter, r *http.Request) {
-	// log.Printf("loadbalancer/loadbalancer.go: Received request : %s %s", r.Method, r.URL.Path)
+func (lb *loadBalancer) routeRequest(w http.ResponseWriter, r *http.Request) {
+	log.Printf("[loadbalancer/loadbalancer.go]: Received request : %s %s", r.Method, r.URL.Path)
+	log.Printf("[loadbalancer/loadbalancer.go]: Forwarding request to backend server number %d", lb.current_server_index+1)
 	lb.proxy.ServeHTTP(w, r)
 	// log.Printf("loadbalancer/loadbalancer.go: Forwarded request to backend server")
 }
 
-func Init(){
+func Init() {
 	envErr := godotenv.Load(".env")
 	if envErr != nil {
-		log.Fatalf("loadbalancer/loadbalancer.go: Error loading .env file: %v", envErr)
+		log.Fatalf("[loadbalancer/loadbalancer.go]: Error loading .env file: %v", envErr)
 	}
 
 	loadBalancerPort := os.Getenv("LOAD_BALANCER_PORT")
 
 	if loadBalancerPort == "" {
 		loadBalancerPort = "8080"
-		log.Println("loadbalancer/loadbalancer.go: Load balancer port not set. Using defailt port 8080")
-	}
-
-	backendServer1 := os.Getenv("BACKEND_SERVER1_PORT")
-	backendServer2 := os.Getenv("BACKEND_SERVER2_PORT")
-	backendServer3 := os.Getenv("BACKEND_SERVER3_PORT")
-
-	if backendServer1 == "" {
-		backendServer1 = "8081"
-		log.Println("loadbalancer/loadbalancer.go: Backend server 1 port not set. Using default part 8081")
-	}
-	if backendServer2 == "" {
-		backendServer2 = "8082"
-		log.Println("loadbalancer/loadbalancer.go: server 2 port not set. Using default port 8082")
-	}
-	if backendServer3 == "" {
-		backendServer3 = "8083"
-		log.Println("loadbalancer/loadbalancer.go: server 3 port not set. Using default port 8083")
+		log.Println("[loadbalancer/loadbalancer.go]: Load balancer port not set. Using defailt port 8080")
 	}
 
 	// Setup the load balancer with the backend address.
 	// So that the load balancer can forward requests to them.
-	backendServers := []string {
-		"http://localhost:" + backendServer1,
-		"http://localhost:" + backendServer2,
-		"http://localhost:" + backendServer3,
+	backendServers := []string{
+		"http://localhost:8081",
+		"http://localhost:8082",
+		"http://localhost:8083",
 	}
 
-	lb := &loadBalancer {
-		backendServers: backendServers,
+	lb := &loadBalancer{
+		backendServers:       backendServers,
 		current_server_index: 0,
 	}
 
 	// Using round robin algo for load balancing.
 	// A reverse proxy which will call the getNextBackend function
-	
+
 	// Direction function modifies each incoming requests
 	// to direct it to the selected backend server.
 	// Without this, the reverse proxy will not know where to forward the requests.
@@ -87,7 +71,7 @@ func Init(){
 		Director: func(req *http.Request) {
 			targetBackend := lb.getNextBackend()
 			targetBackendURL, _ := url.Parse(targetBackend)
-			
+
 			req.URL.Scheme = targetBackendURL.Scheme
 			req.URL.Host = targetBackendURL.Host
 			req.Host = targetBackendURL.Host
@@ -97,10 +81,12 @@ func Init(){
 		},
 	}
 
-	http.HandleFunc("/", lb.routeRequest);
+	http.HandleFunc("/", lb.routeRequest)
 
-	startServerErr := http.ListenAndServe(":" + loadBalancerPort, nil)
+	log.Println("[loadbalancer/loadbalancer.go]: Starting load balancer on port " + loadBalancerPort)
+
+	startServerErr := http.ListenAndServe(":"+loadBalancerPort, nil)
 	if startServerErr != nil {
-		log.Fatalf("loadbalancer/loadbalancer.go: Failed to start load balancer: %v", startServerErr)
+		log.Fatalf("[loadbalancer/loadbalancer.go]: Failed to start load balancer: %v", startServerErr)
 	}
 }

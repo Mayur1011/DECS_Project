@@ -1,25 +1,19 @@
-package main
+package database
 
 import (
 	"log"
-	"time"
 	"os"
 	"strconv"
 
-	"github.com/joho/godotenv"
 	// "gorm.io/driver/postgres"
 	// "gorm.io/gorm"
-
-	"github.com/mayur/kv_load_tester/loadbalancer"
-	"github.com/mayur/kv_load_tester/server"
-	"github.com/mayur/kv_load_tester/cache"
-	"github.com/mayur/kv_load_tester/database"
+	"github.com/joho/godotenv"
+	"github.com/mayur/kv_load_tester/internal/database"
 )
 
 func main() {
-	env_err := godotenv.Load(".env")
-	if env_err != nil {
-		log.Fatalf("Error loading .env file: %v", env_err)
+	if envErr := godotenv.Load((".env")); envErr != nil {
+		log.Fatalf("Error loading .env file: %v", envErr)
 	}
 	host := os.Getenv("POSTGRES_HOST")
 	port, port_err := strconv.Atoi(os.Getenv("POSTGRES_PORT"))
@@ -46,15 +40,4 @@ func main() {
 		log.Println("Table created or already exists")
 	}
 
-	local_cache_size, _ := strconv.Atoi(os.Getenv("CACHE_SIZE"))
-	cache.Cache_Create(local_cache_size)
-	log.Printf("Cache of size %d created", local_cache_size)
-
-	// beautiful concept (read more in deatil)
-	// start both backend servers as goroutines (non-blocking)
-	go server.Init()
-
-	time.Sleep(2 * time.Second)
-
-	loadbalancer.Init()
 }

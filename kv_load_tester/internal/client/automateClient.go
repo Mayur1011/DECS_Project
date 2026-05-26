@@ -1,36 +1,17 @@
-package main
+package client
 
 import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"math/rand"
+	"math/rand/v2"
 	"net/http"
 	"sync"
-	"time"
+
+	"github.com/mayur/kv_load_tester/internal/common"
 )
 
-const (
-	GET    = 1
-	POST   = 2
-	DELETE = 3
-	UPDATE = 4
-)
-
-type request_payload struct {
-	Key   string `json:"key"`
-	Value string `json:"value"`
-}
-
-type response_payload struct {
-	Key    string `json:"key"`
-	Value  string `json:"value"`
-	Source string `json:"source"`
-}
-
-const server_url = "http://localhost:8080"
-
-var client http.Client
+var automateClient http.Client
 
 var wait_group sync.WaitGroup
 
@@ -44,14 +25,14 @@ var wait_group sync.WaitGroup
 var no_of_db_entries int = 0
 
 func get_request(key string) {
-	resp, err := client.Get(fmt.Sprintf("%s/kv-get/%s", server_url, key))
+	resp, err := automateClient.Get(fmt.Sprintf("%s/kv-get/%s", common.ServerURL, key))
 	if err != nil {
 		fmt.Println("Error making GET request:", err)
 		return
 	}
 	defer resp.Body.Close()
 
-	var response response_payload
+	var response common.Response_payload
 	err = json.NewDecoder(resp.Body).Decode(&response)
 	if err != nil {
 		fmt.Println("Error while decoding response:", err)
@@ -60,7 +41,7 @@ func get_request(key string) {
 }
 
 func post_request(key string, value string) {
-	payload := request_payload{
+	payload := common.Request_payload{
 		Key:   key,
 		Value: value,
 	}
@@ -70,7 +51,7 @@ func post_request(key string, value string) {
 		return
 	}
 
-	resp, err := client.Post(fmt.Sprintf("%s/kv-post", server_url), "application/json",
+	resp, err := automateClient.Post(fmt.Sprintf("%s/kv-post", common.ServerURL), "application/json",
 		bytes.NewBuffer(json_payload))
 	if err != nil {
 		fmt.Println("Error making POST request:", err)
@@ -88,13 +69,13 @@ func post_request(key string, value string) {
 }
 
 func delete_request(key string) {
-	req, err := http.NewRequest("DELETE", fmt.Sprintf("%s/kv-delete/%s", server_url, key), nil)
+	req, err := http.NewRequest("DELETE", fmt.Sprintf("%s/kv-delete/%s", common.ServerURL, key), nil)
 	if err != nil {
 		fmt.Println("Error creating DELETE request:", err)
 		return
 	}
 
-	resp, err := client.Do(req)
+	resp, err := automateClient.Do(req)
 	if err != nil {
 		fmt.Println("Error making DELETE request:", err)
 		return
@@ -113,22 +94,20 @@ func delete_request(key string) {
 func handle_client(threadID int, num_requests int, operation_type int) {
 	defer wait_group.Done()
 
-	rand.Seed(time.Now().UnixNano())
-
 	for i := 0; i < num_requests; i++ {
 		switch operation_type {
-		case GET:
+		case common.GET:
 			// random key from range [0, no_of_db_entries)]
-			key := fmt.Sprintf("%d", rand.Intn(no_of_db_entries))
+			key := fmt.Sprintf("%d", rand.IntN(no_of_db_entries))
 			get_request(key)
-		case POST:
+		case common.POST:
 			key := fmt.Sprintf("%d_%d", threadID, i)
 			value := fmt.Sprintf("%d_%d", threadID, i)
 			post_request(key, value)
-		case DELETE:
-			key := fmt.Sprintf("%d", rand.Intn(no_of_db_entries))
+		case common.DELETE:
+			key := fmt.Sprintf("%d", rand.IntN(no_of_db_entries))
 			delete_request(key)
-		case UPDATE:
+		case common.UPDATE:
 			// Implement UPDATE request handling here
 		default:
 		}
@@ -144,7 +123,7 @@ func start(operation_type int) {
 	fmt.Scanln(&num_requests_per_client)
 
 	switch operation_type {
-	case GET:
+	case common.GET:
 		no_of_db_entries = num_user * num_requests_per_client
 		fmt.Println("Populating database with initial entries...")
 		for i := 0; i < no_of_db_entries; i++ {
@@ -155,17 +134,17 @@ func start(operation_type int) {
 		fmt.Println("Performing GET operation")
 		for i := 0; i < num_user; i++ {
 			wait_group.Add(1)
-			go handle_client(i, num_requests_per_client, GET)
+			go handle_client(i, num_requests_per_client, common.GET)
 		}
 		wait_group.Wait()
-	case POST:
+	case common.POST:
 		fmt.Println("Performing POST operation")
 		for i := 0; i < num_user; i++ {
 			wait_group.Add(1)
-			go handle_client(i, num_requests_per_client, POST)
+			go handle_client(i, num_requests_per_client, common.POST)
 		}
 		wait_group.Wait()
-	case DELETE:
+	case common.DELETE:
 		no_of_db_entries = num_user * num_requests_per_client
 		fmt.Println("Populating database with initial entries...")
 		for i := 0; i < no_of_db_entries; i++ {
@@ -176,7 +155,7 @@ func start(operation_type int) {
 		fmt.Println("Performing DELETE operation")
 		for i := 0; i < num_user; i++ {
 			wait_group.Add(1)
-			go handle_client(i, num_requests_per_client, DELETE)
+			go handle_client(i, num_requests_per_client, common.DELETE)
 		}
 		wait_group.Wait()
 		// case UPDATE:
@@ -191,7 +170,7 @@ func start(operation_type int) {
 	}
 }
 
-func main() {
+func AutomateRequests() {
 
 	operation_type := 0
 
@@ -201,7 +180,7 @@ func main() {
 		fmt.Println("2. POST")
 		// fmt.Println("3. UPDATE")
 		fmt.Println("3. DELETE")
-		fmt.Print("Enter the type of operations to perform:")
+		fmt.Print("Enter the type of operation to perform:")
 		fmt.Scanln(&operation_type)
 
 		if operation_type < 1 || operation_type > 3 {
@@ -209,6 +188,5 @@ func main() {
 		}
 
 		start(operation_type)
-
 	}
 }
