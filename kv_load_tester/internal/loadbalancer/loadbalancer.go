@@ -74,7 +74,6 @@ func (lb *loadBalancer) getTargetServer(req *http.Request) string {
 	}
 
 	return lb.backendServers[0]
-
 }
 
 func (lb *loadBalancer) routeRequest(w http.ResponseWriter, r *http.Request) {
@@ -126,14 +125,17 @@ func Init() {
 			targetBackend := lb.getTargetServer(req)
 			log.Printf("[loadbalancer/loadbalancer.go]: Forwarding request to backend: %s", targetBackend)
 
+			// the lb cant just say forward the request to the backend, we have to change the request object so it looks like it was request for the backend server. This is what the Director function does.
+
 			targetBackendURL, _ := url.Parse(targetBackend)
+			log.Printf("[loadbalancer/loadbalancer.go]: Parsed target backend URL: %s", targetBackendURL.String())
+
+			req.Header.Set("X-Forwarded-Host", req.Host)
+			req.Header.Set("X-Real-IP", req.RemoteAddr)
 
 			req.URL.Scheme = targetBackendURL.Scheme
 			req.URL.Host = targetBackendURL.Host
 			req.Host = targetBackendURL.Host
-
-			req.Header.Set("X-Forwarded-Host", req.Host)
-			req.Header.Set("X-Real-IP", req.RemoteAddr)
 		},
 	}
 

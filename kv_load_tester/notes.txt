@@ -68,4 +68,7 @@ Your results are **genuine**. They show a system that:
 
 **Actionable Insight:** In a real production environment, you would configure your application server (e.g., Tomcat, Jetty, Go) to **cap the thread pool at roughly 64-100 threads**. This forces requests to queue *outside* the CPU (or be rejected), keeping the CPU in its "Green Zone" (23,000 req/s) and preventing the crash down to 12,000 req/s.
 
-Would you like me to explain how to implement **Backpressure** or **Thread Pool Limits** to flatten this curve?
+
+
+-------------------------------------------------------------
+1. The operations on DB are synchronous, so the client has to wait. what if i add ad queue in front of the DB and have a separate worker pool that processes the queue and interacts with the DB. This way the client can get a response immediately and the worker pool can process the requests at its own pace.

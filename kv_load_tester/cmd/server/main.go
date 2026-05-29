@@ -30,7 +30,7 @@ func main() {
 		log.Println("Successfully connected to the database")
 	}
 
-	go func() {
+	defer func() {
 		if err := database.DBClose(); err != nil {
 			log.Printf("Error closing database connection: %v", err)
 		}

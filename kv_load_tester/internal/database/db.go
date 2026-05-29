@@ -14,6 +14,7 @@ var db *sql.DB
 func DB_connect(host string, port int, user string, password string, dbname string) error {
 	psql_info := fmt.Sprintf("host=%s port=%d user=%s password=%s dbname=%s sslmode=disable", host, port, user, password, dbname)
 	var err error
+	// it creates the connection pool internally, it does not create actual connections until they are needed. So this is a lightweight operation.
 	db, err = sql.Open("postgres", psql_info)
 	if err != nil {
 		return fmt.Errorf("error opening database: %v", err)
@@ -47,6 +48,7 @@ func DB_create_table() error {
 	// log.Println("db.go : Table 'kvstore' created or already exists")
 
 	truncate_table_query := `TRUNCATE TABLE kvstore;`
+	// Exec is synchronous call
 	_, err = db.Exec(truncate_table_query)
 	if err != nil {
 		return fmt.Errorf("error truncating table: %v", err)
