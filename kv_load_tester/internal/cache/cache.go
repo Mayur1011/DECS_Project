@@ -20,7 +20,7 @@ type double_Linked_List struct {
 type Cache struct {
 	max_size int
 	items    map[string]*double_Linked_List_Node
-	lru_list *double_Linked_List
+	lru_list *double_Linked_List // useful when removing data from the cache
 	mutex    sync.RWMutex
 	hits     uint64
 	misses   uint64
@@ -28,7 +28,7 @@ type Cache struct {
 
 var cache *Cache
 
-func Cache_Create(cache_size int) {
+func Init(cache_size int) {
 
 	cache = &Cache{
 		max_size: cache_size,
@@ -40,13 +40,13 @@ func Cache_Create(cache_size int) {
 	}
 }
 
-func Cache_Get_Details() (int, uint64, uint64) {
+func CacheGetDetails() (int, uint64, uint64) {
 	cache.mutex.RLock()
 	defer cache.mutex.RUnlock()
 	return cache.lru_list.length, cache.hits, cache.misses
 }
 
-func Cache_Print() {
+func CachePrint() {
 	if cache.lru_list.length == 0 {
 		println("Cache is empty...")
 		return
@@ -60,7 +60,7 @@ func Cache_Print() {
 	}
 }
 
-func (dll *double_Linked_List) move_To_Front(element *double_Linked_List_Node) {
+func (dll *double_Linked_List) moveToFront(element *double_Linked_List_Node) {
 	// LRU : Moving the latest accessed element to the front of the list
 	if dll.head == element {
 		return
@@ -102,28 +102,27 @@ func (dll *double_Linked_List) remove(element *double_Linked_List_Node) {
 	dll.length--
 }
 
-func Cache_Get(key string) (bool, string) {
+func CacheGet(key string) (bool, string) {
 	cache.mutex.RLock()
 	defer cache.mutex.RUnlock()
 
 	element, found := cache.items[key]
 	if found {
 		cache.hits++
-		cache.lru_list.move_To_Front(element)
+		cache.lru_list.moveToFront(element)
 		return true, element.data_val
 	}
 	cache.misses++
 	return false, "No such key found in cache"
 }
 
-func Cache_Insert(key string, value string) {
+func CacheInsert(key string, value string) {
 	cache.mutex.Lock()
 	defer cache.mutex.Unlock()
 
-
 	element, found := cache.items[key]
 	if found {
-		cache.lru_list.move_To_Front(element)
+		cache.lru_list.moveToFront(element)
 		element.data_val = value
 		return
 	}
@@ -147,13 +146,13 @@ func Cache_Insert(key string, value string) {
 		prev:     nil,
 		next:     nil,
 	}
-	cache.lru_list.move_To_Front(new_node)
+	cache.lru_list.moveToFront(new_node)
 	cache.items[key] = new_node
 
 	cache.lru_list.length++
 }
 
-func Cache_Delete(key string) {
+func CacheDelete(key string) {
 	cache.mutex.Lock()
 	defer cache.mutex.Unlock()
 

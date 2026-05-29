@@ -1,4 +1,4 @@
-package database
+package main
 
 import (
 	"log"
@@ -31,7 +31,12 @@ func main() {
 	} else {
 		log.Println("Successfully connected to the database")
 	}
-	// defer database.db.Close()
+
+	defer func() {
+		if err := database.DBClose(); err != nil {
+			log.Printf("Error closing database connection: %v", err)
+		}
+	}()
 
 	create_table_err := database.DB_create_table()
 	if create_table_err != nil {

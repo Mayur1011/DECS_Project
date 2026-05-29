@@ -27,6 +27,13 @@ func DB_connect(host string, port int, user string, password string, dbname stri
 	return nil
 }
 
+func DBClose() error {
+	if db != nil {
+		return db.Close()
+	}
+	return nil
+}
+
 func DB_create_table() error {
 	create_table_query := `
 	CREATE TABLE IF NOT EXISTS kvstore (

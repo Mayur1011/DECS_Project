@@ -6,20 +6,39 @@ import (
 	"strconv"
 
 	"github.com/joho/godotenv"
-
 	"github.com/mayur/kv_load_tester/internal/cache"
+	"github.com/mayur/kv_load_tester/internal/database"
 	"github.com/mayur/kv_load_tester/internal/server"
 )
 
 func main() {
-	env_err := godotenv.Load(".env")
-	if env_err != nil {
-		log.Fatalf("Error loading .env file: %v", env_err)
+	if envErr := godotenv.Load((".env")); envErr != nil {
+		log.Fatalf("Error loading .env file: %v", envErr)
 	}
 
-	local_cache_size, _ := strconv.Atoi(os.Getenv("CACHE_SIZE"))
-	cache.Cache_Create(local_cache_size)
-	log.Printf("Cache of size %d created", local_cache_size)
+	host := os.Getenv("POSTGRES_HOST")
+	port, _ := strconv.Atoi(os.Getenv("POSTGRES_PORT"))
+	user := os.Getenv("POSTGRES_USER")
+	password := os.Getenv("POSTGRES_PASSWORD")
+	dbname := os.Getenv("POSTGRES_DB")
+
+	// var db_connect_err error
+	db_connect_err := database.DB_connect(host, port, user, password, dbname)
+	if db_connect_err != nil {
+		log.Fatalf("Failed to connect to database: %v", db_connect_err)
+	} else {
+		log.Println("Successfully connected to the database")
+	}
+
+	go func() {
+		if err := database.DBClose(); err != nil {
+			log.Printf("Error closing database connection: %v", err)
+		}
+	}()
+
+	cacheSize, _ := strconv.Atoi(os.Getenv("CACHE_SIZE"))
+	cache.Init(cacheSize)
+	log.Printf("Cache initialized with size: %d", cacheSize)
 
 	server.Init()
 }

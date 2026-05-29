@@ -15,11 +15,10 @@ import (
 	"github.com/mayur/kv_load_tester/internal/database"
 )
 
-var request_count uint64 = 0
+var requestCount uint64 = 0
 
-func handle_Get(w http.ResponseWriter, r *http.Request) {
-	log.Printf("Received request : %s %s", r.Method, r.URL.Path)
-	atomic.AddUint64(&request_count, 1)
+func handleGet(w http.ResponseWriter, r *http.Request) {
+	atomic.AddUint64(&requestCount, 1)
 	if r.Method != http.MethodGet {
 		http.Error(w, "Invalid request method", http.StatusMethodNotAllowed)
 		return
@@ -32,7 +31,7 @@ func handle_Get(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	found, value := cache.Cache_Get(key)
+	found, value := cache.CacheGet(key)
 	source := "cache"
 
 	if !found {
@@ -47,7 +46,7 @@ func handle_Get(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		source = "database"
-		cache.Cache_Insert(key, value)
+		cache.CacheInsert(key, value)
 	}
 
 	response := common.Response_payload{
@@ -66,10 +65,9 @@ func handle_Get(w http.ResponseWriter, r *http.Request) {
 	// })
 }
 
-func handle_Post(w http.ResponseWriter, r *http.Request) {
-	log.Printf("Received request : %s %s", r.Method, r.URL.Path)
+func handlePost(w http.ResponseWriter, r *http.Request) {
 
-	atomic.AddUint64(&request_count, 1)
+	atomic.AddUint64(&requestCount, 1)
 	if r.Method != "POST" {
 		http.Error(w, "Invalid request method", http.StatusMethodNotAllowed)
 		return
@@ -94,13 +92,18 @@ func handle_Post(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if payload.Value == "" {
+		http.Error(w, "Value cannot be empty", http.StatusBadRequest)
+		return
+	}
+
 	err = database.DB_insert(payload.Key, payload.Value)
 	if err != nil {
 		http.Error(w, "Failed to store key-value pair in database", http.StatusInternalServerError)
 		return
 	}
 
-	cache.Cache_Insert(payload.Key, payload.Value)
+	cache.CacheInsert(payload.Key, payload.Value)
 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(201)
@@ -110,13 +113,12 @@ func handle_Post(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func handle_Delete(w http.ResponseWriter, r *http.Request) {
-	atomic.AddUint64(&request_count, 1)
+func handleDelete(w http.ResponseWriter, r *http.Request) {
+	atomic.AddUint64(&requestCount, 1)
 	if r.Method != http.MethodDelete {
 		http.Error(w, "Invalid request method", 405)
 		return
 	}
-
 	key := strings.TrimPrefix(r.URL.Path, "/kv-delete/")
 	if key == "" {
 		http.Error(w, "Key cannot be empty", 400)
@@ -138,7 +140,7 @@ func handle_Delete(w http.ResponseWriter, r *http.Request) {
 			"message": "Key not found",
 		})
 	} else {
-		cache.Cache_Delete(key)
+		cache.CacheDelete(key)
 		w.WriteHeader(200)
 		json.NewEncoder(w).Encode(map[string]string{
 			"key":     key,
@@ -149,9 +151,9 @@ func handle_Delete(w http.ResponseWriter, r *http.Request) {
 
 func startServer(port string) {
 	mux := http.NewServeMux()
-	mux.HandleFunc("/kv-get/", handle_Get)
-	mux.HandleFunc("/kv-post", handle_Post)
-	mux.HandleFunc("/kv-delete/", handle_Delete)
+	mux.HandleFunc("/kv-get/", handleGet)
+	mux.HandleFunc("/kv-post", handlePost)
+	mux.HandleFunc("/kv-delete/", handleDelete)
 
 	log.Printf("server/server.go : Starting server on port %s", port)
 	httpErr := http.ListenAndServe(":"+port, mux)
