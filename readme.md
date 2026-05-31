@@ -73,11 +73,11 @@ This provides reliable database connectivity and supports safe concurrent access
 ├── kv_load_tester/
 │   ├── cmd/
 │   │   ├── client/       # Client entrypoint and simulators
-│   │   ├── loadbalancer/ # Request routing and reverse proxies  (✨ New)
+│   │   ├── loadbalancer/ # Request routing and reverse proxies
 │   │   └── server/       # HTTP server node entrypoints
 │   ├── internal/
 │   │   ├── cache/             # Custom thread-safe LRU cache
-│   │   ├── consistenthashing/ # Hash ring for server routing    (✨ New)
+│   │   ├── consistenthashing/ # Hash ring for server routing
 │   │   ├── database/          # PostgreSQL driver wrappers
 │   │   └── loadbalancer/      # Core balancing logical engine
 │   ├── loadtest/         # 📊 Scripts (Go, k6, bash) to hammer the system
