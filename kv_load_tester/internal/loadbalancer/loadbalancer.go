@@ -77,8 +77,6 @@ func (lb *loadBalancer) getTargetServer(req *http.Request) string {
 }
 
 func (lb *loadBalancer) routeRequest(w http.ResponseWriter, r *http.Request) {
-	log.Printf("[loadbalancer/loadbalancer.go]: Received request : %s %s", r.Method, r.URL.Path)
-
 	lb.proxy.ServeHTTP(w, r)
 }
 
@@ -123,7 +121,6 @@ func Init() {
 	lb.proxy = &httputil.ReverseProxy{
 		Director: func(req *http.Request) {
 			targetBackend := lb.getTargetServer(req)
-			log.Printf("[loadbalancer/loadbalancer.go]: Forwarding request to backend: %s", targetBackend)
 
 			// the lb cant just say forward the request to the backend, we have to change the request object so it looks like it was request for the backend server. This is what the Director function does.
 

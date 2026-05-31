@@ -1,23 +1,33 @@
 
 # HTTP-based Key-Value Server
 
-A multi-tier HTTP server with in-memory LRU caching and PostgreSQL.
+A scalable and high-performance, distributed key-value storage system featuring a custom Load Balancer with Consistent Hashing, In-Memory LRU caching, and PostgreSQL persistence.
 
-## 🧩 System Architecture 
 
-The system is organized into three main layers. Each client request flows sequentially through these components:
+## 🧩 System Architecture
 
-1. **HTTP Server** : Using the **net/http** package provided by the Go programming language, all user requests are handled through REST API endpoints.
-   These endpoints support CRUD operations on key-value data, acting as the main interface between clients and the system.
+The ecosystem operates as a distributed client-server model organized into four main layers ensuring horizontal scalability, high cache-hit ratios, and robust fail-protection.
 
-2. **In-Memory Cache** : For fast storage and retrieval, this layer maintains recently accessed key-value pairs.
-   It functions as a *lookaside cache*, reducing the need for frequent database queries and significantly improving response times.
+1. **Load Balancer (API Gateway) & Consistent Hashing**:
+   A custom reverse-proxy load balancer acts as the central entry point for all client requests. It implements **Consistent Hashing** to deterministically route requests for specific keys to the same backend server. This maximizes cache efficiency and ensures evenly distributed load.
 
-3. **Database** : The **PostgreSQL** database layer provides durable and reliable storage for key-value data.
-   All persistent writes are committed to this layer to ensure data integrity and recovery.
+2. **Distributed HTTP Backend Servers**:
+   A fleet of Go-based HTTP servers process CRUD operations across REST API endpoints. The system can be horizontally scaled just by spinning up additional backend containers.
+
+3. **In-Memory Cache (LRU)**:
+   Each backend instance maintains a local, thread-safe *lookaside cache* using a doubly-linked list & hash map with a **Least Recently Used (LRU)** eviction policy. Synchronized with `sync.RWMutex`, this cache drastically reduces database query overhead.
+
+4. **Persistent Database Layer (PostgreSQL)**:
+   All persistent writes (POST, DELETE) are committed to a shared PostgreSQL database using Go's `database/sql` driver (`github.com/lib/pq`) ensuring strong data consistency, integrity, and durability across the system.
 
 ### **Architecture Diagram**
 <img src="./kv_load_tester/images/system_architecture.png" alt="Architecture diagram" style="max-width:600px; width:50%; height:auto;" />
+
+## 🚀 Key Features
+- **Consistent Hashing**: Reduces cache misses drastically by keeping operations on the same keys routed to the same nodes.
+- **Concurrent-Safe LRU Cache**: Implements custom-built caching capable of safely handling highly concurrent reads and writes.
+- **Integrated Load Testing Suite**: Includes `k6` scripts, Bash IO/CPU trackers, and Go concurrency testers to extensively benchmark latency, throughput, and sub-component utilization.
+- **Fully Dockerized ecosystem**: Automated orchestration (Load Balancer, Web Nodes, Postgres Database) via `docker-compose`.
 
 ## 🎯 Implementation
 - The system follows a **client–server architecture**, where each incoming request is routed to the appropriate service for processing.
@@ -44,9 +54,10 @@ This provides reliable database connectivity and supports safe concurrent access
 ```http
   POST /kv-post
 ```
-| Parameter | Type     |
-| :-------- | :------- |
-| `key`      | `string` |
+| Parameter | Type     | Description
+| :-------- | :------- | :-----------
+| `key`     | `string` | **Required**. Indentifier for the value
+| `value`   | `string` | **Required**. Data you wish to store
 
 #### Get a key-value pair
 ```http
@@ -59,40 +70,27 @@ This provides reliable database connectivity and supports safe concurrent access
 ## 📁 Project Structure
 ```bash
 .
-├── loadtest/                      # Loadtesting
-├── .env                           # Environment configuration
-├── server.go                      # HTTP server and route handlers
-├── cache.go                       # LRU cache implementation
-├── db.go                          # PostgreSQL database operations
-├── docker-compose.yaml            # docker compose file for docker-postgres configuration
-├── go.mod                         # Go module dependencies and module path
-├── main.go                        # Application entry point
-├── Makefile                       # Makefile to build the project
-└── server.go                      # HTTP server and route handlers
+├── kv_load_tester/
+│   ├── cmd/
+│   │   ├── client/       # Client entrypoint and simulators
+│   │   ├── loadbalancer/ # Request routing and reverse proxies  (✨ New)
+│   │   └── server/       # HTTP server node entrypoints
+│   ├── internal/
+│   │   ├── cache/             # Custom thread-safe LRU cache
+│   │   ├── consistenthashing/ # Hash ring for server routing    (✨ New)
+│   │   ├── database/          # PostgreSQL driver wrappers
+│   │   └── loadbalancer/      # Core balancing logical engine
+│   ├── loadtest/         # 📊 Scripts (Go, k6, bash) to hammer the system
+│   ├── .env              # Environment properties (DB, caching thresholds)
+│   ├── docker-compose.yaml # Spins up DB, Load Balancer, and Server cluster
+│   ├── Makefile          # Build instructions and shortcuts
+│   └── go.mod            # Dependencies
 ```
 
 ## 🛠️ Setup
 
 ### Prerequisites
 Make sure the following are installed on your system:
-- **Go**
-- **Docker**
+- **Go (1.20+)**
+- **Docker & Docker compose**
 - **Make**
-
-### Steps to run the project
-
-1. **Clone the repository**
-   ```bash
-   git clone https://github.com/Mayur1011/DECS_Project.git
-   cd DECS_Project/kv_load_tester
-2. **Build and start the server**
-   ```
-   make build
-   ```
-   This will build the Go binaries and start the server inside a Docker container.
-3. **Load Testing**
-   - A load testing program is available in the loadtest/ directory.
-   - Run it with appropriate flags to simulate concurrent client requests:
-   ```
-   go run loadtest/main.go -flags
-   ```
