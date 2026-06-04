@@ -11,15 +11,15 @@ run-db:
 
 run-server1:
 	@echo "--- Running server1 ---"
-	SERVER_PORT=8081 SERVER_ID=server1 go run ./cmd/server
+	SERVER_PORT=8081 go run ./cmd/server
 
 run-server2:
 	@echo "--- Running server2 ---"
-	SERVER_PORT=8082 SERVER_ID=server2 go run ./cmd/server
+	SERVER_PORT=8082 go run ./cmd/server
 
 run-server3:
 	@echo "--- Running server3 ---"
-	SERVER_PORT=8083 SERVER_ID=server3 go run ./cmd/server
+	SERVER_PORT=8083 go run ./cmd/server
 
 run-lb:
 	@echo "--- Running load balancer ---"

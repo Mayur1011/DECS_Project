@@ -1,6 +1,7 @@
 package server
 
 import (
+	"bytes"
 	"encoding/json"
 	"log"
 	"net/http"
@@ -13,11 +14,12 @@ import (
 	"github.com/mayur/kv_load_tester/internal/cache"
 	"github.com/mayur/kv_load_tester/internal/common"
 	"github.com/mayur/kv_load_tester/internal/database"
+	"github.com/mayur/kv_load_tester/internal/loadbalancer"
 )
 
 var requestCount uint64 = 0
 
-func handleGet(w http.ResponseWriter, r *http.Request) {
+func getHandler(w http.ResponseWriter, r *http.Request) {
 	atomic.AddUint64(&requestCount, 1)
 	if r.Method != http.MethodGet {
 		http.Error(w, "Invalid request method", http.StatusMethodNotAllowed)
@@ -65,7 +67,7 @@ func handleGet(w http.ResponseWriter, r *http.Request) {
 	// })
 }
 
-func handlePost(w http.ResponseWriter, r *http.Request) {
+func postHandler(w http.ResponseWriter, r *http.Request) {
 
 	atomic.AddUint64(&requestCount, 1)
 	if r.Method != "POST" {
@@ -113,7 +115,7 @@ func handlePost(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func handleDelete(w http.ResponseWriter, r *http.Request) {
+func deleteHandler(w http.ResponseWriter, r *http.Request) {
 	atomic.AddUint64(&requestCount, 1)
 	if r.Method != http.MethodDelete {
 		http.Error(w, "Invalid request method", 405)
@@ -151,9 +153,9 @@ func handleDelete(w http.ResponseWriter, r *http.Request) {
 
 func startServer(port string) {
 	mux := http.NewServeMux()
-	mux.HandleFunc("/kv-get/", handleGet)
-	mux.HandleFunc("/kv-post", handlePost)
-	mux.HandleFunc("/kv-delete/", handleDelete)
+	mux.HandleFunc("/kv-get/", getHandler)
+	mux.HandleFunc("/kv-post", postHandler)
+	mux.HandleFunc("/kv-delete/", deleteHandler)
 
 	log.Printf("server/server.go : Starting server on port %s", port)
 	httpErr := http.ListenAndServe(":"+port, mux)
@@ -173,6 +175,15 @@ func Init() {
 		serverPort = "8081"
 		log.Printf("SERVER_PORT not set in .env file, defaulting to %s", serverPort)
 	}
+
+	var registerReq loadbalancer.RegisterServerRequest
+	registerReq.ServerAddr = "http://localhost:" + serverPort
+	registerReqBytes, err := json.Marshal(registerReq)
+	if err != nil {
+		log.Fatalf("Error marshaling register request: %v", err)
+	}
+	// _, err = http.Post(common.ServerURL+"/register-server", "application/json", strings.NewReader(string(registerReqBytes)))
+	_, err = http.Post(common.ServerURL+"/register-server", "application/json", bytes.NewReader(registerReqBytes))
 
 	log.Println("Available endpoints:")
 	log.Println("  POST   /kv-post        - Create key-value pair")
