@@ -4,7 +4,7 @@
 A scalable and high-performance, distributed key-value storage system featuring a custom Load Balancer with Consistent Hashing, In-Memory LRU caching, and PostgreSQL persistence.
 
 
-## 🧩 System Architecture
+## System Architecture
 
 The ecosystem operates as a distributed client-server model organized into four main layers ensuring horizontal scalability, high cache-hit ratios, and robust fail-protection.
 
@@ -23,13 +23,13 @@ The ecosystem operates as a distributed client-server model organized into four 
 ### **Architecture Diagram**
 <img src="./kv_load_tester/images/system_architecture.png" alt="Architecture diagram" style="max-width:600px; width:50%; height:auto;" />
 
-## 🚀 Key Features
+## Key Features
 - **Consistent Hashing**: Reduces cache misses drastically by keeping operations on the same keys routed to the same nodes.
 - **Concurrent-Safe LRU Cache**: Implements custom-built caching capable of safely handling highly concurrent reads and writes.
 - **Integrated Load Testing Suite**: Includes `k6` scripts, Bash IO/CPU trackers, and Go concurrency testers to extensively benchmark latency, throughput, and sub-component utilization.
 - **Fully Dockerized ecosystem**: Automated orchestration (Load Balancer, Web Nodes, Postgres Database) via `docker-compose`.
 
-## 🎯 Implementation
+## Implementation
 - The system follows a **client–server architecture**, where each incoming request is routed to the appropriate service for processing.
 
 - Cache Layer
@@ -67,27 +67,27 @@ This provides reliable database connectivity and supports safe concurrent access
 | :-------- | :------- | :-------------------------------- |
 | `key`      | `string` | **Required**. Key of the key-value pair to delete |
 
-## 📁 Project Structure
+## Project Structure
 ```bash
 .
 ├── kv_load_tester/
 │   ├── cmd/
-│   │   ├── client/       # Client entrypoint and simulators
-│   │   ├── loadbalancer/ # Request routing and reverse proxies
-│   │   └── server/       # HTTP server node entrypoints
+│   │   ├── client/            # Client entrypoint and simulators
+│   │   ├── loadbalancer/      # Request routing and reverse proxies
+│   │   └── server/            # HTTP server node entrypoints
 │   ├── internal/
 │   │   ├── cache/             # Custom thread-safe LRU cache
 │   │   ├── consistenthashing/ # Hash ring for server routing
 │   │   ├── database/          # PostgreSQL driver wrappers
 │   │   └── loadbalancer/      # Core balancing logical engine
-│   ├── loadtest/         # 📊 Scripts (Go, k6, bash) to hammer the system
-│   ├── .env              # Environment properties (DB, caching thresholds)
-│   ├── docker-compose.yaml # Spins up DB, Load Balancer, and Server cluster
-│   ├── Makefile          # Build instructions and shortcuts
-│   └── go.mod            # Dependencies
+│   ├── loadtest/              # Scripts (Go, k6, bash) to hammer the system
+│   ├── .env                   # Environment properties (DB, caching thresholds)
+│   ├── docker-compose.yaml    # Spins up DB, Load Balancer, and Server cluster
+│   ├── Makefile               # Build instructions and shortcuts
+│   └── go.mod                 # Dependencies
 ```
 
-## 🛠️ Setup
+## Setup
 
 ### Prerequisites
 Make sure the following are installed on your system:
