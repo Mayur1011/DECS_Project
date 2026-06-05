@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/joho/godotenv"
 	"github.com/mayur/kv_load_tester/internal/common"
@@ -21,6 +22,11 @@ var Lb *loadBalancer
 
 type RegisterServerRequest struct {
 	ServerAddr string `json:"server_addr"`
+}
+
+type ServerHealthCheckInfo struct {
+	failures        map[string]int
+	removeThreshold int
 }
 
 type loadBalancer struct {
@@ -40,10 +46,45 @@ func registerServerHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 func (lb *loadBalancer) AddServerToRingHelper(serverAddr string) {
-
-	// log.Printf("[loadbalancer/loadbalancer.go]: Adding server %s to the hash ring.\n", serverAddr)
 	lb.hashRing.AddServerToRing(serverAddr)
-	// log.Printf("[loadbalancer/loadbalancer.go]: Added server %s to the load balancer.\n", serverAddr)
+}
+
+func (sh *ServerHealthCheckInfo) startHealthCheck() {
+	timer := time.NewTicker(5 * time.Second)
+
+	// This go routine will run indefinitely
+	go func() {
+		for range timer.C {
+			servers := Sp.GetServers()
+			// for _, server := range servers {
+			// 	log.Printf("[loadbalancer/loadbalancer.go]: Checking health for server %s\n", server)
+			// }
+			for _, server := range servers {
+				resp, err := http.Get(server + "/health")
+				if err != nil {
+					// log.Printf("[loadbalancer/loadbalancer.go]: Error occurred while checking health for server %s: %v\n", server, err)
+					sh.failures[server]++
+					if sh.failures[server] >= sh.removeThreshold {
+						// log.Printf("[loadbalancer/loadbalancer.go]: Removing server %s from pool after %d consecutive failures.\n", server, sh.failures[server])
+						Sp.RemoveServer(server)
+						delete(sh.failures, server)
+					}
+					continue
+				}
+				resp.Body.Close()
+				if resp.StatusCode != http.StatusOK {
+					// log.Printf("[loadbalancer/loadbalancer.go]: Health check failed for server %s. Status code: %d\n", server, resp.StatusCode)
+
+					sh.failures[server]++
+					if sh.failures[server] >= sh.removeThreshold {
+						// log.Printf("[loadbalancer/loadbalancer.go]: Removing server %s from pool after %d consecutive failures.\n", server, sh.failures[server])
+						Sp.RemoveServer(server)
+						delete(sh.failures, server)
+					}
+				}
+			}
+		}
+	}()
 }
 
 func (lb *loadBalancer) RemoveServerFromRingHelper(serverAddr string) {
@@ -136,13 +177,20 @@ func Init() {
 		hashRing: consistenthashing.CreateHashRing(10),
 	}
 
+	sh := &ServerHealthCheckInfo{
+		failures:        make(map[string]int),
+		removeThreshold: 3,
+	}
+	sh.startHealthCheck()
+
 	// We need a callback function so whenever a server calls AddServer function, the call back should update the hash ring present in the load balancer.
 	Sp.setAddServerCallback(func(serverAddr string) {
-		Lb.AddServerToRingHelper(serverAddr)
+		// Lb.AddServerToRingHelper(serverAddr)
+		Lb.hashRing.AddServerToRing(serverAddr)
 	})
 
 	Sp.setRemoveServerCallback(func(serverAddr string) {
-		Lb.RemoveServerFromRingHelper(serverAddr)
+		Lb.hashRing.RemoveServerFromRing(serverAddr)
 	})
 
 	// Direction function gets called on each incoming request modifies each incoming requests to direct it to the selected backend server.

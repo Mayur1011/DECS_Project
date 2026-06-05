@@ -1,6 +1,7 @@
 package loadbalancer
 
 import (
+	"log"
 	"sync"
 )
 
@@ -31,16 +32,47 @@ func (sp *ServerPool) setRemoveServerCallback(callback func(serverAddr string)) 
 	sp.removeServerCallback = callback
 }
 
-func (sp *ServerPool) AddServer(server string) {
+func (sp *ServerPool) AddServer(serverAddr string) {
 	sp.mu.Lock()
 	defer sp.mu.Unlock()
 	if len(sp.servers) >= sp.maxServers {
 		return
 	}
 	// check if server already exists in the pool
-	sp.servers = append(sp.servers, server)
+	for _, server := range sp.servers {
+		if server == serverAddr {
+			log.Printf("[loadbalancer/serverpool.go]: Server %s already exists in the pool. Skipping addition.\n", serverAddr)
+			return
+		}
+	}
+	sp.servers = append(sp.servers, serverAddr)
 	if sp.addServerCallback != nil {
-		sp.addServerCallback(server)
+		sp.addServerCallback(serverAddr)
+	}
+}
+
+func (sp *ServerPool) RemoveServer(serverAddr string) {
+	sp.mu.Lock()
+	defer sp.mu.Unlock()
+
+	if len(sp.servers) == 0 {
+		return
+	}
+
+	idxToRemove := -1
+	for i, server := range sp.servers {
+		if server == serverAddr {
+			idxToRemove = i
+			break
+		}
+	}
+	if idxToRemove == -1 {
+		return
+	}
+	sp.servers = append(sp.servers[:idxToRemove], sp.servers[idxToRemove+1:]...)
+
+	if sp.removeServerCallback != nil {
+		sp.removeServerCallback(serverAddr)
 	}
 }
 

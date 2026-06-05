@@ -156,6 +156,12 @@ func startServer(port string) {
 	mux.HandleFunc("/kv-get/", getHandler)
 	mux.HandleFunc("/kv-post", postHandler)
 	mux.HandleFunc("/kv-delete/", deleteHandler)
+	mux.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(200)
+		json.NewEncoder(w).Encode(map[string]string{
+			"status": "OK",
+		})
+	})
 
 	log.Printf("server/server.go : Starting server on port %s", port)
 	httpErr := http.ListenAndServe(":"+port, mux)

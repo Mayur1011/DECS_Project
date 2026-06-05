@@ -112,7 +112,7 @@ func (hr *HashRing) RemoveServerFromRing(serverAddr string) {
 	// }
 
 	log.Printf(
-		"[consistenthashing]: removed server=%s replicas=%d remaining_nodes=%d",
+		"[consistenthashing]: removed server from hash ring=%s replicas_removed=%d remaining_nodes=%d",
 		serverAddr,
 		len(serversToRemove),
 		len(hr.hashRing),
