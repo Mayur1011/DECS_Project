@@ -164,8 +164,7 @@ func startServer(port string) {
 	})
 
 	log.Printf("server/server.go : Starting server on port %s", port)
-	httpErr := http.ListenAndServe(":"+port, mux)
-	if httpErr != nil {
+	if httpErr := http.ListenAndServe(":"+port, mux); httpErr != nil {
 		log.Fatalf("[server/server.go] : Failed to start server on port %s: %v", port, httpErr)
 	}
 }

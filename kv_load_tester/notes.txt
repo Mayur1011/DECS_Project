@@ -72,3 +72,6 @@ Your results are **genuine**. They show a system that:
 
 -------------------------------------------------------------
 1. The operations on DB are synchronous, so the client has to wait. what if i add ad queue in front of the DB and have a separate worker pool that processes the queue and interacts with the DB. This way the client can get a response immediately and the worker pool can process the requests at its own pace.
+2. Storage Engine & WAL
+    Implement an append-only Write-Ahead Log (WAL) file. When a node accepts a write (either directly from a client or forwarded by a peer), it writes the raw bytes to the WAL using os.OpenFile(..., os.O_APPEND|os.O_WRONLY|os.O_CREATE, 0644) and forces a disk flush using file.Sync().
+    On boot-up, parse this file to populate your active in-memory map.

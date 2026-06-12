@@ -12,8 +12,8 @@ import (
 type HashRing struct {
 	hashFunc          func(string) uint64
 	replicasPerServer int
-	hashRing          []int
-	serverIdxToAddr   map[int]string
+	hashRing          []uint64
+	serverIdxToAddr   map[uint64]string
 	mu                sync.RWMutex
 }
 
@@ -22,8 +22,8 @@ func CreateHashRing(replicasPerServer int) *HashRing {
 	return &HashRing{
 		hashFunc:          xxhash.Sum64String,
 		replicasPerServer: replicasPerServer,
-		hashRing:          []int{},
-		serverIdxToAddr:   make(map[int]string),
+		hashRing:          []uint64{},
+		serverIdxToAddr:   make(map[uint64]string),
 	}
 }
 
@@ -34,7 +34,7 @@ func (hr *HashRing) AddServerToRing(serverAddr string) {
 	for i := 0; i < hr.replicasPerServer; i++ {
 		uniqueReplicaKey := serverAddr + "#" + strconv.Itoa(i)
 
-		hashValue := int(hr.hashFunc(uniqueReplicaKey)) // if the hash value is same for two servers, then the newest server will be only present in the hash map and also the hash ring will have two entries of same hash value because we are just appending the hash value to the ring. (For now i am ignorin the server if hash value is already present in the hash ring)
+		hashValue := hr.hashFunc(uniqueReplicaKey) // if the hash value is same for two servers, then the newest server will be only present in the hash map and also the hash ring will have two entries of same hash value because we are just appending the hash value to the ring. (For now i am ignorin the server if hash value is already present in the hash ring)
 
 		if _, exists := hr.serverIdxToAddr[hashValue]; exists {
 			log.Printf("[consistenthashing/consistenthashing.go]: Hash collision detected for server %s with hash value %d. Skipping this replica.\n", serverAddr, hashValue)
@@ -44,7 +44,9 @@ func (hr *HashRing) AddServerToRing(serverAddr string) {
 		hr.hashRing = append(hr.hashRing, hashValue)
 		hr.serverIdxToAddr[hashValue] = serverAddr
 	}
-	sort.Ints(hr.hashRing)
+	sort.Slice(hr.hashRing, func(i, j int) bool {
+		return hr.hashRing[i] < hr.hashRing[j]
+	})
 
 	log.Printf("[consistenthashing/consistenthashing.go]: Added server %s to the hash ring with %d replicas.\n", serverAddr, hr.replicasPerServer)
 }
@@ -58,12 +60,12 @@ func (hr *HashRing) GetServerForKey(key string) string {
 		return ""
 	}
 
-	keyHash := int(hr.hashFunc(key))
+	keyHash := hr.hashFunc(key)
 
-	// serverIdx := sort.Search(len(hr.hashRing), func(i int) bool {
-	// 	return hr.hashRing[i] >= keyHash
-	// })
-	serverIdx := sort.SearchInts(hr.hashRing, keyHash)
+	serverIdx := sort.Search(len(hr.hashRing), func(i int) bool {
+		return hr.hashRing[i] >= keyHash
+	})
+	//	serverIdx := sort.SearchInts(hr.hashRing, keyHash)
 
 	if serverIdx == len(hr.hashRing) {
 		serverIdx = 0
@@ -80,10 +82,10 @@ func (hr *HashRing) RemoveServerFromRing(serverAddr string) {
 		return
 	}
 
-	serversToRemove := []int{} // indices of the hash ring to remove
+	serversToRemove := []uint64{} // indices of the hash ring to remove
 	for i := 0; i < hr.replicasPerServer; i++ {
 		uniqueReplicaKey := serverAddr + "#" + strconv.Itoa(i)
-		hashValue := int(hr.hashFunc(uniqueReplicaKey))
+		hashValue := hr.hashFunc(uniqueReplicaKey)
 
 		if _, exists := hr.serverIdxToAddr[hashValue]; exists && hr.serverIdxToAddr[hashValue] == serverAddr {
 			serversToRemove = append(serversToRemove, hashValue)
@@ -91,7 +93,7 @@ func (hr *HashRing) RemoveServerFromRing(serverAddr string) {
 		}
 	}
 
-	newHashRing := []int{}
+	newHashRing := []uint64{}
 	for _, hashValue := range hr.hashRing {
 		for _, hashToremove := range serversToRemove {
 			if hashValue == hashToremove {
@@ -110,7 +112,6 @@ func (hr *HashRing) RemoveServerFromRing(serverAddr string) {
 	// 		hr.hashRing = append(hr.hashRing[:idxToRemove], hr.hashRing[idxToRemove+1:]...)
 	// 	}
 	// }
-
 	log.Printf(
 		"[consistenthashing]: removed server from hash ring=%s replicas_removed=%d remaining_nodes=%d",
 		serverAddr,
