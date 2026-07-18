@@ -150,7 +150,7 @@ func (lb *loadBalancer) routeRequest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	log.Printf("[loadbalancer/loadbalancer.go]: Routing request for key to backend server: %s\n", targetServer)
+	// log.Printf("[loadbalancer/loadbalancer.go]: Routing request for key to backend server: %s\n", targetServer)
 
 	r.Header.Set("X-Target-Server", targetServer)
 

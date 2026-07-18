@@ -2,6 +2,7 @@ package database
 
 import (
 	"database/sql"
+	"errors"
 	"fmt"
 	"log"
 
@@ -117,8 +118,9 @@ func DB_get(key string) (string, error) {
 	err := db.QueryRow(get_query, key).Scan(&value)
 
 	if err != nil {
-		if err == sql.ErrNoRows {
-			return "", fmt.Errorf("key not found")
+		if errors.Is(err, sql.ErrNoRows) {
+			return "", sql.ErrNoRows
+			// return "", fmt.Errorf("key not found")
 		}
 		return "", fmt.Errorf("error retrieving value: %v", err)
 	}

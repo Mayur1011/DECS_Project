@@ -2,7 +2,9 @@ package server
 
 import (
 	"bytes"
+	"database/sql"
 	"encoding/json"
+	"errors"
 	"log"
 	"net/http"
 	"os"
@@ -40,13 +42,24 @@ func getHandler(w http.ResponseWriter, r *http.Request) {
 		var err error
 		value, err = database.DB_get(key)
 		if err != nil {
-			// TODO: Here there can be multiple error like key not found or db connection error.
-			// if err == sql.ErrNoRows {
-			// log.Printf("server.go : Key: %s not found in database.", key)
-			// }
-			http.Error(w, "Key not found", 404)
+			if errors.Is(err, sql.ErrNoRows) {
+				http.Error(w, "Key not found", http.StatusNotFound)
+				return
+			}
+			// log.Printf("database error: %v", err)
+			http.Error(w, "Internal server error", http.StatusInternalServerError)
 			return
 		}
+
+
+		// if err != nil {
+		// 	// TODO: Here there can be multiple error like key not found or db connection error.
+		// 	// if err == sql.ErrNoRows {
+		// 	// log.Printf("server.go : Key: %s not found in database.", key)
+		// 	// }
+		// 	http.Error(w, "Key not found", 404)
+		// 	return
+		// }
 		source = "database"
 		cache.CacheInsert(key, value)
 	}
@@ -68,23 +81,18 @@ func getHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 func postHandler(w http.ResponseWriter, r *http.Request) {
-
 	atomic.AddUint64(&requestCount, 1)
 	if r.Method != "POST" {
 		http.Error(w, "Invalid request method", http.StatusMethodNotAllowed)
 		return
 	}
-
 	if r.Header.Get("Content-Type") != "" && !strings.Contains(r.Header.Get("Content-Type"), "application/json") {
 		http.Error(w, "Content-Type must be application/json", http.StatusUnsupportedMediaType)
 		return
 	}
-
 	defer r.Body.Close()
-
 	var payload common.Request_payload
 	err := json.NewDecoder(r.Body).Decode(&payload)
-
 	if err != nil {
 		http.Error(w, "Invalid request payload", http.StatusBadRequest)
 		return
@@ -93,20 +101,16 @@ func postHandler(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Key cannot be empty", http.StatusBadRequest)
 		return
 	}
-
 	if payload.Value == "" {
 		http.Error(w, "Value cannot be empty", http.StatusBadRequest)
 		return
 	}
-
 	err = database.DB_insert(payload.Key, payload.Value)
 	if err != nil {
 		http.Error(w, "Failed to store key-value pair in database", http.StatusInternalServerError)
 		return
 	}
-
 	cache.CacheInsert(payload.Key, payload.Value)
-
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(201)
 	json.NewEncoder(w).Encode(map[string]string{
