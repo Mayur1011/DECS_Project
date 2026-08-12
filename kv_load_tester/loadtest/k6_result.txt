@@ -1,0 +1,91 @@
+[00:45] mayur:loadtest (main)!? | k6 run --env SCENARIO=stress k6_loadtest3.js
+
+         /\      Grafana   /‾‾/
+    /\  /  \     |\  __   /  /
+   /  \/    \    | |/ /  /   ‾‾\
+  /          \   |   (  |  (‾)  |
+ / __________ \  |_|\_\  \_____/
+
+
+     execution: local
+        script: k6_loadtest3.js
+        output: -
+
+     scenarios: (100.00%) 1 scenario, 500 max VUs, 5m45s max duration (incl. graceful stop):
+              * stress: Up to 500 looping VUs for 5m30s over 11 stages (gracefulRampDown: 30s, gracefulStop: 15s)
+
+INFO[0000] [setup] Seeding 100 keys at http://localhost:8080 …  source=console
+INFO[0000] [setup] Seeding complete.                     source=console
+
+
+  █ THRESHOLDS
+
+    http_req_duration
+    ✓ 'p(99)<1000' p(99)=43.35ms
+
+    http_req_failed
+    ✗ 'rate<0.01' rate=21.18%
+
+    kv_delete_errors
+    ✓ 'rate<0.01' rate=0.00%
+
+    kv_delete_ms
+    ✓ 'p(95)<400' p(95)=34.87ms
+    ✓ 'p(99)<800' p(99)=69.16ms
+
+    kv_get_errors
+    ✓ 'rate<0.01' rate=0.00%
+
+    kv_get_ms
+    ✓ 'p(95)<100' p(95)=1.19ms
+    ✓ 'p(99)<300' p(99)=6.41ms
+
+    kv_post_errors
+    ✓ 'rate<0.01' rate=0.00%
+
+    kv_post_ms
+    ✓ 'p(95)<400' p(95)=44.91ms
+    ✓ 'p(99)<800' p(99)=72.88ms
+
+
+  █ TOTAL RESULTS
+
+    checks_total.......: 747214  2262.231674/s
+    checks_succeeded...: 100.00% 747214 out of 747214
+    checks_failed......: 0.00%   0 out of 747214
+
+    ✓ POST: 2xx
+    ✓ GET: 200 or 404
+    ✓ DELETE: 2xx or 404
+
+    CUSTOM
+    kv_cache_hits..................: 444510 1345.778588/s
+    kv_cache_misses................: 4115   12.45839/s
+    kv_delete_errors...............: 0.00%  0 out of 37422
+    kv_delete_ms...................: avg=5.66ms   min=191.93µs med=2.09ms   max=214.89ms p(90)=7.74ms   p(95)=34.87ms
+    kv_get_errors..................: 0.00%  0 out of 597592
+    kv_get_ms......................: avg=554.48µs min=62.4µs   med=235.92µs max=116.68ms p(90)=641.68µs p(95)=1.19ms
+    kv_post_errors.................: 0.00%  0 out of 112200
+    kv_post_ms.....................: avg=7.29ms   min=1.44ms   med=2.68ms   max=242.52ms p(90)=11.84ms  p(95)=44.91ms
+
+    HTTP
+    http_req_duration..............: avg=1.82ms   min=62.4µs   med=306.94µs max=242.52ms p(90)=3.02ms   p(95)=4.99ms
+      { expected_response:true }...: avg=1.97ms   min=62.4µs   med=233.81µs max=242.52ms p(90)=2.99ms   p(95)=4.44ms
+    http_req_failed................: 21.18% 158313 out of 747214
+    http_reqs......................: 747214 2262.231674/s
+
+    EXECUTION
+    iteration_duration.............: avg=110.27ms min=50.15ms  med=108.62ms max=410.55ms p(90)=150.74ms p(95)=177.75ms
+    iterations.....................: 747114 2261.928919/s
+    vus............................: 6      min=1                max=499
+    vus_max........................: 500    min=500              max=500
+
+    NETWORK
+    data_received..................: 133 MB 404 kB/s
+    data_sent......................: 74 MB  225 kB/s
+
+
+
+
+running (5m30.3s), 000/500 VUs, 747114 complete and 0 interrupted iterations
+stress ✓ [======================================] 000/500 VUs  5m30s

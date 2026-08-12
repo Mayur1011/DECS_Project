@@ -16,23 +16,22 @@ func main() {
 		log.Fatalf("Error loading .env file: %v", envErr)
 	}
 
-	host := os.Getenv("POSTGRES_HOST")
-	port, _ := strconv.Atoi(os.Getenv("POSTGRES_PORT"))
 	user := os.Getenv("POSTGRES_USER")
 	password := os.Getenv("POSTGRES_PASSWORD")
 	dbname := os.Getenv("POSTGRES_DB")
 
-	// var db_connect_err error
-	db_connect_err := database.DB_connect(host, port, user, password, dbname)
-	if db_connect_err != nil {
-		log.Fatalf("Failed to connect to database: %v", db_connect_err)
+	// Primary (writer)
+	host := os.Getenv("POSTGRES_HOST")
+	port, _ := strconv.Atoi(os.Getenv("POSTGRES_PORT"))
+	if db_connect_err := database.DB_connect(host, port, user, password, dbname); db_connect_err != nil {
+		log.Fatalf("Failed to connect to primary database: %v", db_connect_err)
 	} else {
-		log.Println("Successfully connected to the database")
+		log.Println("Successfully connected to primary database")
 	}
 
 	defer func() {
 		if err := database.DBClose(); err != nil {
-			log.Printf("Error closing database connection: %v", err)
+			log.Printf("Error closing database connections: %v", err)
 		}
 	}()
 
