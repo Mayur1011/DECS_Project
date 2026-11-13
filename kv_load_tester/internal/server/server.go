@@ -34,7 +34,6 @@ func getHandler(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Key cannot be empty", http.StatusBadRequest)
 		return
 	}
-
 	found, value := cache.CacheGet(key)
 	source := "cache"
 
@@ -92,8 +91,7 @@ func postHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	defer r.Body.Close()
 	var payload common.Request_payload
-	err := json.NewDecoder(r.Body).Decode(&payload)
-	if err != nil {
+	if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
 		http.Error(w, "Invalid request payload", http.StatusBadRequest)
 		return
 	}
@@ -105,8 +103,7 @@ func postHandler(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Value cannot be empty", http.StatusBadRequest)
 		return
 	}
-	err = database.DB_insert(payload.Key, payload.Value)
-	if err != nil {
+	if err := database.DB_insert(payload.Key, payload.Value); err != nil {
 		http.Error(w, "Failed to store key-value pair in database", http.StatusInternalServerError)
 		return
 	}
@@ -130,15 +127,12 @@ func deleteHandler(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Key cannot be empty", 400)
 		return
 	}
-
 	deleted, err := database.DB_delete(key)
 	if err != nil {
 		http.Error(w, "Failed to delete key-value pair from database", 500)
 		return
 	}
-
 	w.Header().Set("Content-Type", "application/json")
-
 	if deleted == "key not found" {
 		w.WriteHeader(404)
 		json.NewEncoder(w).Encode(map[string]string{

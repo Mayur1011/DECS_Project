@@ -12,21 +12,27 @@ import (
 
 var db *sql.DB
 
-func DB_connect(host string, port int, user string, password string, dbname string) error {
+func Connect(host string, port int, user string, password string, dbname string) (*sql.DB, error) {
 	psql_info := fmt.Sprintf("host=%s port=%d user=%s password=%s dbname=%s sslmode=disable", host, port, user, password, dbname)
-	var err error
+	log.Println("db.go : Connecting to database, ", psql_info)
 	// it creates the connection pool internally, it does not create actual connections until they are needed. So this is a lightweight operation.
-	db, err = sql.Open("postgres", psql_info)
+	conn, err := sql.Open("postgres", psql_info)
 	if err != nil {
-		return fmt.Errorf("error opening database: %v", err)
+		return nil, fmt.Errorf("error opening database: %v", err)
 	}
 	// db.SetMaxOpenConns(200)
 	// db.SetMaxIdleConns(50)
-	err = db.Ping()
+	err = conn.Ping()
 	if err != nil {
-		return fmt.Errorf("error connecting to the database: %v", err)
+		return nil, fmt.Errorf("error connecting to the database: %v", err)
 	}
-	return nil
+	return conn, nil
+}
+
+func DB_connect(host string, port int, user string, password string, dbname string) error {
+	var err error
+	db, err = Connect(host, port, user, password, dbname)
+	return err
 }
 
 func DBClose() error {
@@ -42,25 +48,45 @@ func DB_create_table() error {
 		key VARCHAR(256) PRIMARY KEY,
 		value TEXT NOT NULL
 	);`
-	_, err := db.Exec(create_table_query)
-	if err != nil {
+	if _, err := db.Exec(create_table_query); err != nil {
 		return fmt.Errorf("error creating table: %v", err)
 	}
 	// log.Println("db.go : Table 'kvstore' created or already exists")
 
-	truncate_table_query := `TRUNCATE TABLE kvstore;`
+	// replication
+	// every change to the primary is logged here in replication log
+	// id - auto incrementing, so the syncer can check (WHERE id > last_id), so only new rows are read and not the whole log from start
+	// op - insert/delete
+	// key/value - the new key/value pair that was inserted or deleted
+	create_replog_query := `
+	CREATE TABLE IF NOT EXISTS replog (
+		id BIGSERIAL PRIMARY KEY,
+		op TEXT NOT NULL,
+		key TEXT NOT NULL,
+		value TEXT NOT NULL
+	);`
+	if _, err := db.Exec(create_replog_query); err != nil {
+		return fmt.Errorf("error creating replication log table: %v", err)
+	}
+	// TRUNCATE (without RESTART IDENTITY) keeps replog ids monotonic, so the syncer's resume point stays valid across resets.
+	truncate_table_query := `TRUNCATE TABLE kvstore, replog;`
 	// Exec is synchronous call
-	_, err = db.Exec(truncate_table_query)
-	if err != nil {
+	if _, err := db.Exec(truncate_table_query); err != nil {
 		return fmt.Errorf("error truncating table: %v", err)
 	}
 	// log.Println("db.go : Table 'kvstore' truncated")
 	return nil
 }
 
-func DB_insert(key string, value string) error {
-	// log.Printf("db.go : Inserting key: %s with value length: %d", key, len(value))
 
+// the insert in kvstore and log commit should be done atomically (one txn)
+func DB_insert(key string, value string) error {
+	txn, err := db.Begin()
+	if err != nil {
+		return fmt.Errorf("error in db insert %v", err)
+	}
+	defer txn.Rollback()
+	// log.Printf("db.go : Inserting key: %s with value length: %d", key, len(value))
 	insert_query := `
 	INSERT INTO kvstore (key, value)
 	VALUES ($1, $2)
@@ -68,10 +94,19 @@ func DB_insert(key string, value string) error {
 	DO UPDATE SET value = EXCLUDED.value;`
 
 	// I need to ensuer that the kv pair is stored in the disk before returning
-	_, err := db.Exec(insert_query, key, value)
-	if err != nil {
+	if _, err := txn.Exec(insert_query, key, value); err != nil {
 		log.Printf("db.go : Error inserting key-value pair: %v", err)
 		return fmt.Errorf("Error inserting key-value pair: %v", err)
+	}
+	insert_replog_query := `
+	INSERT INTO replog (op, key, value)
+	VALUES ($1, $2, $3);`
+	if _, err := txn.Exec(insert_replog_query, "upsert", key, value); err != nil {
+		log.Printf("db.go : Error inserting replication log: %v", err)
+		return fmt.Errorf("Error inserting replication log: %v", err)
+	}
+	if err := txn.Commit(); err != nil {
+		return fmt.Errorf("Error committing transaction: %v", err)
 	}
 	return nil
 }
@@ -84,8 +119,7 @@ func DB_insert(key string, value string) error {
 // 		return fmt.Errorf("failed to set synchronous_commit: %v", err)
 // 	}
 
-// 	_, err = db.Exec("BEGIN;")
-// 	if err != nil {
+// 	if _, err := db.Exec("BEGIN;"); err != nil {
 // 		return fmt.Errorf("db.go : Failed to begin transaction: %v", err)
 // 	}
 
@@ -101,8 +135,7 @@ func DB_insert(key string, value string) error {
 // 		return fmt.Errorf("error inserting key-value pair: %v", err)
 // 	}
 
-// 	_, err = db.Exec("COMMIT;")
-// 	if err != nil {
+// 	if _, err := db.Exec("COMMIT;"); err != nil {
 // 		db.Exec("ROLLBACK;")
 // 		return fmt.Errorf("commit failed: %v", err)
 // 	}
@@ -115,9 +148,7 @@ func DB_get(key string) (string, error) {
 	get_query := `SELECT value FROM kvstore WHERE key = $1;`
 
 	var value string
-	err := db.QueryRow(get_query, key).Scan(&value)
-
-	if err != nil {
+	if err := db.QueryRow(get_query, key).Scan(&value); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return "", sql.ErrNoRows
 			// return "", fmt.Errorf("key not found")
@@ -141,10 +172,15 @@ func DB_get(key string) (string, error) {
 // }
 
 func DB_delete(key string) (string, error) {
+	txn, err := db.Begin()
+	if err != nil {
+		return "", fmt.Errorf("error in db delete %v", err);
+	}
+	defer txn.Rollback()
 	// log.Printf("db.go : Deleting key: %s", key)
 	delete_query := `DELETE FROM kvstore WHERE key = $1;`
 
-	result, err := db.Exec(delete_query, key)
+	result, err := txn.Exec(delete_query, key)
 	if err != nil {
 		return "", fmt.Errorf("error deleting key-value pair: %v", err)
 	}
@@ -157,6 +193,19 @@ func DB_delete(key string) (string, error) {
 	if rowsAffected == 0 {
 		// log.Printf("db.go : Key %s not found in database", key)
 		return "key not found", nil
+	}
+
+	insert_replog_query := `
+	INSERT INTO replog (op, key, value)
+	VALUES ($1, $2, $3);`
+	_, err = txn.Exec(insert_replog_query, "delete", key, "")
+	if err != nil {
+		return "", fmt.Errorf("error inserting replication log: %v", err)
+	}
+
+	err = txn.Commit()
+	if err != nil {
+		return "", fmt.Errorf("error committing transaction: %v", err)
 	}
 
 	// log.Printf("db.go : Key %s deleted successfully", key)

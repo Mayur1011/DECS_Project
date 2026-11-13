@@ -9,6 +9,10 @@ run-db:
 	@echo "--- Running database initialization ---"
 	go run ./cmd/database
 
+run-syncer:
+	@echo "--- Running replication syncer ---"
+	go run ./cmd/replicasync
+
 run-server1:
 	@echo "--- Running server1 ---"
 	SERVER_PORT=8081 go run ./cmd/server
