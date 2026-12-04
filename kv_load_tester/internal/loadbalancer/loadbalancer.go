@@ -51,6 +51,7 @@ func (lb *loadBalancer) AddServerToRingHelper(serverAddr string) {
 
 func (sh *ServerHealthCheckInfo) startHealthCheck() {
 	timer := time.NewTicker(5 * time.Second)
+	client := http.Client{Timeout: 2 * time.Second}
 
 	// This go routine will run indefinitely
 	go func() {
@@ -60,7 +61,7 @@ func (sh *ServerHealthCheckInfo) startHealthCheck() {
 			// 	log.Printf("[loadbalancer/loadbalancer.go]: Checking health for server %s\n", server)
 			// }
 			for _, server := range servers {
-				resp, err := http.Get(server + "/health")
+				resp, err := client.Get(server + "/health")
 				if err != nil {
 					// log.Printf("[loadbalancer/loadbalancer.go]: Error occurred while checking health for server %s: %v\n", server, err)
 					sh.failures[server]++
@@ -81,6 +82,9 @@ func (sh *ServerHealthCheckInfo) startHealthCheck() {
 						Sp.RemoveServer(server)
 						delete(sh.failures, server)
 					}
+				} else {
+					// need to reset failure count if server health check was successfull
+					delete(sh.failures, server)
 				}
 			}
 		}

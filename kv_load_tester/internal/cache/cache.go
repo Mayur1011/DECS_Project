@@ -2,13 +2,18 @@ package cache
 
 import (
 	"sync"
+	"time"
 )
 
+// TTL bounds how long a stale entry can live (e.g. after key ownership moves between servers).
+var TTL = 30 * time.Second
+
 type double_Linked_List_Node struct {
-	data_key string
-	data_val string
-	prev     *double_Linked_List_Node
-	next     *double_Linked_List_Node
+	data_key   string
+	data_val   string
+	expires_at time.Time
+	prev       *double_Linked_List_Node
+	next       *double_Linked_List_Node
 }
 
 type double_Linked_List struct {
@@ -103,10 +108,16 @@ func (dll *double_Linked_List) remove(element *double_Linked_List_Node) {
 }
 
 func CacheGet(key string) (bool, string) {
-	cache.mutex.RLock()
-	defer cache.mutex.RUnlock()
+	cache.mutex.Lock()
+	defer cache.mutex.Unlock()
 
 	element, found := cache.items[key]
+	if found && time.Now().After(element.expires_at) {
+		// expired: drop it and treat as a miss so the caller re-reads the DB (future work is to add a async worker thread like to remove entry after timer expires)
+		delete(cache.items, key)
+		cache.lru_list.remove(element)
+		found = false
+	}
 	if found {
 		cache.hits++
 		cache.lru_list.moveToFront(element)
@@ -124,6 +135,7 @@ func CacheInsert(key string, value string) {
 	if found {
 		cache.lru_list.moveToFront(element)
 		element.data_val = value
+		element.expires_at = time.Now().Add(TTL)
 		return
 	}
 
@@ -141,10 +153,9 @@ func CacheInsert(key string, value string) {
 		return
 	}
 	new_node := &double_Linked_List_Node{
-		data_key: key,
-		data_val: value,
-		prev:     nil,
-		next:     nil,
+		data_key:   key,
+		data_val:   value,
+		expires_at: time.Now().Add(TTL),
 	}
 	cache.lru_list.moveToFront(new_node)
 	cache.items[key] = new_node

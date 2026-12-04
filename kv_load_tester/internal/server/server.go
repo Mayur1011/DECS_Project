@@ -9,8 +9,10 @@ import (
 	"net/http"
 	"os"
 	"strings"
+	"sync"
 	"sync/atomic"
 
+	"github.com/cespare/xxhash"
 	"github.com/joho/godotenv"
 
 	"github.com/mayur/kv_load_tester/internal/cache"
@@ -20,6 +22,15 @@ import (
 )
 
 var requestCount uint64 = 0
+
+// for each key locks held for "DB op + cache op" so GET / POST / DELETE on the same key
+// is prevented. Consistent hashing routes a key to one dedicated and fixed server, so a process-local lock is enough.
+// GET misses take RLock (concurrent reads are fine); POST/DELETE take exclusive write lock.
+var keyLocks [256]sync.RWMutex
+
+func keyLock(key string) *sync.RWMutex {
+	return &keyLocks[xxhash.Sum64String(key)%uint64(len(keyLocks))]
+}
 
 func getHandler(w http.ResponseWriter, r *http.Request) {
 	atomic.AddUint64(&requestCount, 1)
@@ -39,7 +50,15 @@ func getHandler(w http.ResponseWriter, r *http.Request) {
 
 	if !found {
 		var err error
+		// lock the key as i am reading the tuple so no writes can occur concurrently
+		// also i need to handle cache stampede
+		mu := keyLock(key)
+		mu.RLock()
 		value, err = database.DB_get(key)
+		if err == nil {
+			cache.CacheInsert(key, value)
+		}
+		mu.RUnlock()
 		if err != nil {
 			if errors.Is(err, sql.ErrNoRows) {
 				http.Error(w, "Key not found", http.StatusNotFound)
@@ -60,7 +79,6 @@ func getHandler(w http.ResponseWriter, r *http.Request) {
 		// 	return
 		// }
 		source = "database"
-		cache.CacheInsert(key, value)
 	}
 
 	response := common.Response_payload{
@@ -103,11 +121,17 @@ func postHandler(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Value cannot be empty", http.StatusBadRequest)
 		return
 	}
-	if err := database.DB_insert(payload.Key, payload.Value); err != nil {
+	mu := keyLock(payload.Key)
+	mu.Lock()
+	err := database.DB_insert(payload.Key, payload.Value)
+	if err == nil {
+		cache.CacheInsert(payload.Key, payload.Value)
+	}
+	mu.Unlock()
+	if err != nil {
 		http.Error(w, "Failed to store key-value pair in database", http.StatusInternalServerError)
 		return
 	}
-	cache.CacheInsert(payload.Key, payload.Value)
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(201)
 	json.NewEncoder(w).Encode(map[string]string{
@@ -127,7 +151,14 @@ func deleteHandler(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Key cannot be empty", 400)
 		return
 	}
+	mu := keyLock(key)
+	mu.Lock()
 	deleted, err := database.DB_delete(key)
+	if err == nil {
+		// drop it even on "key not found": DB has no such key, so any cached copy is stale
+		cache.CacheDelete(key)
+	}
+	mu.Unlock()
 	if err != nil {
 		http.Error(w, "Failed to delete key-value pair from database", 500)
 		return
@@ -140,7 +171,6 @@ func deleteHandler(w http.ResponseWriter, r *http.Request) {
 			"message": "Key not found",
 		})
 	} else {
-		cache.CacheDelete(key)
 		w.WriteHeader(200)
 		json.NewEncoder(w).Encode(map[string]string{
 			"key":     key,

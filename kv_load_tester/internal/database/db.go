@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"time"
 
 	_ "github.com/lib/pq"
 	// _ "github.com/go-sql-driver/mysql"
@@ -22,6 +23,9 @@ func Connect(host string, port int, user string, password string, dbname string)
 	}
 	// db.SetMaxOpenConns(200)
 	// db.SetMaxIdleConns(50)
+	conn.SetMaxOpenConns(20)               // hard cap, extra requests queue inside Go
+	conn.SetMaxIdleConns(20)               // connections are reused, not closed and reopened
+	conn.SetConnMaxLifetime(30 * time.Minute)
 	err = conn.Ping()
 	if err != nil {
 		return nil, fmt.Errorf("error connecting to the database: %v", err)

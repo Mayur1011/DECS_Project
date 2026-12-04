@@ -160,6 +160,7 @@ export const options = {
 // Helpers
 // ─────────────────────────────────────────────────────────────────────────────
 const JSON_HEADERS = { "Content-Type": "application/json" };
+http.setResponseCallback(http.expectedStatuses(200, 201, 404));
 
 /** Pick a random key from the pool */
 function rkey(pool) {

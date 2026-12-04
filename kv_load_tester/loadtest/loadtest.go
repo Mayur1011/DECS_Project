@@ -10,6 +10,7 @@ import (
 	"math/rand"
 	"net/http"
 	"os"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -157,7 +158,7 @@ func (lg *LoadGenerator) update_metrics(duration time.Duration, request_status b
 	// Update metrics based on request status
 	if request_status {
 		atomic.AddUint64(&lg.metrics.successfull_requests, 1)
-		atomic.AddUint64(&lg.metrics.total_response_time, uint64(duration.Milliseconds()))
+		atomic.AddUint64(&lg.metrics.total_response_time, uint64(duration.Microseconds()))
 		lg.metrics.mutex.Lock()
 		lg.metrics.response_time_arr = append(lg.metrics.response_time_arr, duration)
 		lg.metrics.mutex.Unlock()
@@ -312,6 +313,21 @@ func (lg *LoadGenerator) print_results(duration float64) {
 			log.Printf("Error writing to popular_keys.txt: %v", err)
 		}
 	}
+
+	arr := lg.metrics.response_time_arr
+	sort.Slice(arr, func(i, j int) bool {
+		return arr[i] < arr[j]
+	})
+	// log.Printf("Sorted response time array: %v", arr)
+	pct := func(p float64) time.Duration {
+		if len(arr) == 0 { return 0 }
+		idx := int(p * float64(len(arr)))
+		return arr[idx]
+	}
+	log.Printf("50th percentile: %v", pct(0.50))
+	log.Printf("95th percentile: %v", pct(0.95))
+	log.Printf("99th percentile: %v", pct(0.99))
+
 }
 
 func main() {

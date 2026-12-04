@@ -12,7 +12,7 @@ import (
 )
 
 func main() {
-	if envErr := godotenv.Load((".env")); envErr != nil {
+	if envErr := godotenv.Load(".env"); envErr != nil {
 		log.Fatalf("Error loading .env file: %v", envErr)
 	}
 	host := os.Getenv("POSTGRES_HOST")
