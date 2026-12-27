@@ -57,16 +57,11 @@ func (sh *ServerHealthCheckInfo) startHealthCheck() {
 	go func() {
 		for range timer.C {
 			servers := Sp.GetServers()
-			// for _, server := range servers {
-			// 	log.Printf("[loadbalancer/loadbalancer.go]: Checking health for server %s\n", server)
-			// }
 			for _, server := range servers {
 				resp, err := client.Get(server + "/health")
 				if err != nil {
-					// log.Printf("[loadbalancer/loadbalancer.go]: Error occurred while checking health for server %s: %v\n", server, err)
 					sh.failures[server]++
 					if sh.failures[server] >= sh.removeThreshold {
-						// log.Printf("[loadbalancer/loadbalancer.go]: Removing server %s from pool after %d consecutive failures.\n", server, sh.failures[server])
 						Sp.RemoveServer(server)
 						delete(sh.failures, server)
 					}
@@ -74,11 +69,8 @@ func (sh *ServerHealthCheckInfo) startHealthCheck() {
 				}
 				resp.Body.Close()
 				if resp.StatusCode != http.StatusOK {
-					// log.Printf("[loadbalancer/loadbalancer.go]: Health check failed for server %s. Status code: %d\n", server, resp.StatusCode)
-
 					sh.failures[server]++
 					if sh.failures[server] >= sh.removeThreshold {
-						// log.Printf("[loadbalancer/loadbalancer.go]: Removing server %s from pool after %d consecutive failures.\n", server, sh.failures[server])
 						Sp.RemoveServer(server)
 						delete(sh.failures, server)
 					}
@@ -103,7 +95,6 @@ func (lb *loadBalancer) getTargetServer(req *http.Request) string {
 	case http.MethodGet:
 		{
 			key = strings.TrimPrefix(req.URL.Path, "/kv-get/")
-			// log.Printf("[loadbalancer/loadbalancer.go]: Extracted key: %s from GET request", key)
 		}
 
 	case http.MethodPost:
@@ -127,15 +118,12 @@ func (lb *loadBalancer) getTargetServer(req *http.Request) string {
 				break
 			}
 			key = payload.Key
-			// log.Printf("[loadbalancer/loadbalancer.go]: Extracted key: %s from POST request", key)
-			// log.Printf("bodyBytes: %s", string(bodyBytes))
 			req.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 		}
 
 	case http.MethodDelete:
 		{
 			key = strings.TrimPrefix(req.URL.Path, "/kv-delete/")
-			// log.Printf("[loadbalancer/loadbalancer.go]: Extracted key: %s from DELETE request", key)
 		}
 
 	}
@@ -153,8 +141,6 @@ func (lb *loadBalancer) routeRequest(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "No backend server available to handle the request", http.StatusServiceUnavailable)
 		return
 	}
-
-	// log.Printf("[loadbalancer/loadbalancer.go]: Routing request for key to backend server: %s\n", targetServer)
 
 	r.Header.Set("X-Target-Server", targetServer)
 
@@ -189,7 +175,6 @@ func Init() {
 
 	// We need a callback function so whenever a server calls AddServer function, the call back should update the hash ring present in the load balancer.
 	Sp.setAddServerCallback(func(serverAddr string) {
-		// Lb.AddServerToRingHelper(serverAddr)
 		Lb.hashRing.AddServerToRing(serverAddr)
 	})
 
@@ -218,7 +203,6 @@ func Init() {
 				log.Printf("invalid backend url: %v", err)
 				return
 			}
-			// log.Printf("[loadbalancer/loadbalancer.go]: Parsed target backend URL: %s", targetBackendURL.String())
 
 			req.Header.Set("X-Forwarded-Host", req.Host)
 			req.Header.Set("X-Real-IP", req.RemoteAddr)

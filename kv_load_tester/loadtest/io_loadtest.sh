@@ -33,15 +33,15 @@ do
     
     # Run the load test
     START_TIME=$(date +%s)
-    go run loadtest.go \
-        -threads=$T \
-        -duration=$DURATION \
-        -workload=put-all \
-        -value-size=100000 \
-        > "$LOADTEST_LOG" 2>&1
+    k6 run --quiet -e SCENARIO=put_all -e VUS=$T -e DURATION=${DURATION}s -e VALUE_SIZE=100000 \
+        k6_loadtest3.js > "$LOADTEST_LOG" 2>&1
     LOADTEST_EXIT=$?
     END_TIME=$(date +%s)
     ACTUAL_DURATION=$((END_TIME - START_TIME))
+    
+    # One line per run: threads,duration,throughput,response_time
+    awk -v t=$T -v d=$DURATION '/^Average Throughput:/{o=$3} /^Average Response Time:/{r=$4}
+        END{if(o!="") print t","d","o","r}' "$LOADTEST_LOG" >> put_all.txt
     
     # Wait for monitoring to complete
     wait $PID_MONITOR

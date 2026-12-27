@@ -59,25 +59,16 @@ func getHandler(w http.ResponseWriter, r *http.Request) {
 			cache.CacheInsert(key, value)
 		}
 		mu.RUnlock()
+		// TODO: Here there can be multiple error like key not found or db connection error.
 		if err != nil {
 			if errors.Is(err, sql.ErrNoRows) {
 				http.Error(w, "Key not found", http.StatusNotFound)
 				return
 			}
-			// log.Printf("database error: %v", err)
 			http.Error(w, "Internal server error", http.StatusInternalServerError)
 			return
 		}
 
-
-		// if err != nil {
-		// 	// TODO: Here there can be multiple error like key not found or db connection error.
-		// 	// if err == sql.ErrNoRows {
-		// 	// log.Printf("server.go : Key: %s not found in database.", key)
-		// 	// }
-		// 	http.Error(w, "Key not found", 404)
-		// 	return
-		// }
 		source = "database"
 	}
 
@@ -90,11 +81,6 @@ func getHandler(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(200)
 	json.NewEncoder(w).Encode(response)
-	// json.NewEncoder(w).Encode(map[string]string{
-	// 	"key":    key,
-	// 	"value":  value,
-	// 	"source": source,
-	// })
 }
 
 func postHandler(w http.ResponseWriter, r *http.Request) {
@@ -215,7 +201,6 @@ func Init() {
 	if err != nil {
 		log.Fatalf("Error marshaling register request: %v", err)
 	}
-	// _, err = http.Post(common.ServerURL+"/register-server", "application/json", strings.NewReader(string(registerReqBytes)))
 	_, err = http.Post(common.ServerURL+"/register-server", "application/json", bytes.NewReader(registerReqBytes))
 
 	log.Println("Available endpoints:")

@@ -1,5 +1,3 @@
-cores = 6,7
-
 run-db:
 	@echo "--- Starting the postgres service ---"
 	docker compose up -d
@@ -29,14 +27,6 @@ run-lb:
 	@echo "--- Running load balancer ---"
 	LOAD_BALANCER_PORT=8080 go run ./cmd/loadbalancer
 
-
-# run:
-# 	@echo "--- Tidying Go modules ---"
-# 	go mod tidy
-
-# 	@echo "--- Running Go application ---"
-# 	go run .
-# 	# taskset -c ${cores} go run .
 
 clean:
 	@echo "--- Stopping and removing Docker Compose services ---"

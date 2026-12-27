@@ -13,6 +13,12 @@
  *   k6 run --env SCENARIO=stress kv_loadtest.js
  *   k6 run --env SCENARIO=cache_hit kv_loadtest.js
  *
+ * Benchmark workloads (only run when picked, used by cpu_loadtest.sh / io_loadtest.sh):
+ *   k6 run --env SCENARIO=get_popular k6_loadtest3.js   # preload keys, then random GETs
+ *   k6 run --env SCENARIO=put_all     k6_loadtest3.js   # POST a new key every time
+ *   Settings: VUS (10), DURATION (300s), VALUE_SIZE (1024 get_popular, 100000 put_all),
+ *             POPULAR_KEYS (1024, get_popular only)
+ *
  * Run all scenarios sequentially (default):
  *   k6 run kv_loadtest.js
  *
@@ -33,6 +39,14 @@ const KEY_POOL = parseInt(__ENV.KEY_POOL || "300"); // key universe size
 const SEED_SIZE = parseInt(__ENV.SEED_SIZE || "100"); // keys inserted in setup()
 const CACHE_POOL = 20; // tiny pool used in cache_hit scenario
 
+// Benchmark workload settings (get_popular / put_all)
+const VUS = parseInt(__ENV.VUS || "10");
+const DURATION = __ENV.DURATION || "300s";
+const VALUE_SIZE = parseInt(
+  __ENV.VALUE_SIZE || (__ENV.SCENARIO === "put_all" ? "100000" : "1024"),
+);
+const POPULAR_KEYS = parseInt(__ENV.POPULAR_KEYS || "1024"); // CACHE_SIZE in .env
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Custom metrics
 // Purpose: split latency per operation type so you can see each independently
@@ -42,8 +56,8 @@ const getLatency = new Trend("kv_get_ms", true);
 const postLatency = new Trend("kv_post_ms", true);
 const deleteLatency = new Trend("kv_delete_ms", true);
 
-// Tracks how often a GET comes back fast enough to be a cache hit.
-// Heuristic: < 3 ms round-trip almost certainly never touched Postgres.
+// Counts where each successful GET was served from, using the response's
+// `source` field ("cache" or "database").
 const cacheHits = new Counter("kv_cache_hits");
 const cacheMisses = new Counter("kv_cache_misses");
 
@@ -51,6 +65,11 @@ const cacheMisses = new Counter("kv_cache_misses");
 const getErrors = new Rate("kv_get_errors");
 const postErrors = new Rate("kv_post_errors");
 const deleteErrors = new Rate("kv_delete_errors");
+
+// Benchmark workloads only. Kept separate so setup() seeding is not counted.
+const benchOk = new Counter("kv_bench_ok");
+const benchFailed = new Counter("kv_bench_failed");
+const benchLatency = new Trend("kv_bench_ms", true); // successful requests
 
 // ─────────────────────────────────────────────────────────────────────────────
 // SLO thresholds
@@ -126,7 +145,16 @@ const allScenarios = {
   },
 };
 
+// Not part of the run-everything default; pick one with SCENARIO.
+const benchmarkScenarios = {
+  get_popular: { executor: "constant-vus", vus: VUS, duration: DURATION },
+  put_all: { executor: "constant-vus", vus: VUS, duration: DURATION },
+};
+
 const selectedScenario = __ENV.SCENARIO;
+const isBenchmark = selectedScenario in benchmarkScenarios;
+const selected =
+  allScenarios[selectedScenario] || benchmarkScenarios[selectedScenario];
 
 export const options = {
   thresholds: {
@@ -145,16 +173,23 @@ export const options = {
   scenarios: selectedScenario
     ? {
         [selectedScenario]: {
-          ...allScenarios[selectedScenario],
+          ...selected,
           startTime: "0s",
           env: {
-            ...(allScenarios[selectedScenario].env || {}),
+            ...((selected && selected.env) || {}),
             SCENARIO: selectedScenario,
           },
         },
       }
     : allScenarios,
 };
+
+// Benchmarks measure saturation, so the SLO thresholds above do not apply.
+if (isBenchmark) {
+  options.thresholds = {};
+  options.setupTimeout = "5m"; // preloading many / large keys takes a while
+  options.summaryTrendStats = ["avg", "med", "p(95)", "p(99)"];
+}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Helpers
@@ -178,6 +213,13 @@ function rvalue() {
   return out;
 }
 
+/** Benchmark value: built once per VU, not on every iteration */
+let cachedValue;
+function benchValue() {
+  if (!cachedValue) cachedValue = "x".repeat(VALUE_SIZE);
+  return cachedValue;
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // CRUD wrappers — each records its own latency/error metrics
 // ─────────────────────────────────────────────────────────────────────────────
@@ -192,14 +234,10 @@ function kvGet(key) {
     "GET: 200 or 404": (r) => r.status === 200 || r.status === 404,
   });
 
-  // Cache hit heuristic: sub-3 ms almost certainly served from the in-process LRU.
-  // You can tune this threshold based on your local network RTT.
   if (res.status === 200) {
-    if (res.timings.duration < 3) {
-      cacheHits.add(1);
-    } else {
-      cacheMisses.add(1);
-    }
+    const source = res.json("source");
+    if (source === "cache") cacheHits.add(1);
+    else if (source === "database") cacheMisses.add(1);
   }
 
   return res;
@@ -242,6 +280,17 @@ function kvDelete(key) {
 // Runs once before any VU starts. Inserts SEED_SIZE keys so GETs have data.
 // ─────────────────────────────────────────────────────────────────────────────
 export function setup() {
+  if (selectedScenario === "put_all") return; // writes its own keys
+
+  if (selectedScenario === "get_popular") {
+    console.log(`[setup] Preloading ${POPULAR_KEYS} keys at ${BASE_URL}`);
+    for (let i = 0; i < POPULAR_KEYS; i++) {
+      kvPost(`${i}`, benchValue());
+    }
+    sleep(1);
+    return;
+  }
+
   console.log(`[setup] Seeding ${SEED_SIZE} keys at ${BASE_URL} …`);
   for (let i = 1; i <= SEED_SIZE; i++) {
     const res = kvPost(`key_${i}`, rvalue());
@@ -339,6 +388,72 @@ function runCacheHit() {
   // No sleep — arrival-rate executor manages pacing externally
 }
 
+function recordBench(res, expected) {
+  if (res.status === expected) {
+    benchOk.add(1);
+    benchLatency.add(res.timings.duration);
+  } else {
+    benchFailed.add(1);
+    console.warn(`request failed: HTTP ${res.status} ${res.error || res.body}`);
+  }
+}
+
+/** CPU/memory bound: random GETs over the preloaded keys (mostly cache hits) */
+function runGetPopular() {
+  recordBench(kvGet(`${randomIntBetween(0, POPULAR_KEYS - 1)}`), 200);
+}
+
+/** IO bound: a new key on every request, so every write goes to Postgres */
+function runPutAll() {
+  recordBench(kvPost(`${__VU}_${__ITER}`, benchValue()), 201);
+}
+
+/** "300s", "5m", "1h30m" -> seconds */
+function seconds(duration) {
+  const unit = { ms: 0.001, s: 1, m: 60, h: 3600 };
+  let total = 0;
+  for (const [, n, u] of duration.matchAll(/([\d.]+)(ms|s|m|h)/g)) {
+    total += n * unit[u];
+  }
+  return total;
+}
+
+// For benchmarks, print the report that plots/*.py and io_loadtest.sh parse.
+// Returning undefined keeps k6's normal summary for the other scenarios.
+export function handleSummary(data) {
+  if (!isBenchmark) return undefined;
+
+  const values = (name) => (data.metrics[name] || { values: {} }).values;
+  const ok = values("kv_bench_ok").count || 0;
+  const failed = values("kv_bench_failed").count || 0;
+  const latency = values("kv_bench_ms");
+  const ms = (stat) => (latency[stat] || 0).toFixed(2);
+
+  const lines = [
+    "LOAD TEST RESULTS",
+    `Workload Type:           ${selectedScenario.replace("_", "-")}`,
+    `Number of Threads:       ${VUS}`,
+    `Test Duration:           ${seconds(DURATION).toFixed(2)} seconds`,
+    `Value Size:              ${VALUE_SIZE} bytes`,
+    `Successful Requests:     ${ok}`,
+    `Failed Requests:         ${failed}`,
+    `Total Requests:          ${ok + failed}`,
+    `Average Throughput:      ${(ok / seconds(DURATION)).toFixed(2)} requests/second`,
+    `Average Response Time:   ${ms("avg")} ms`,
+    `50th percentile:         ${ms("med")} ms`,
+    `95th percentile:         ${ms("p(95)")} ms`,
+    `99th percentile:         ${ms("p(99)")} ms`,
+  ];
+  if (selectedScenario === "get_popular") {
+    lines.push(
+      `Popular Keys:            ${POPULAR_KEYS}`,
+      `Cache Hits:              ${values("kv_cache_hits").count || 0}`,
+      `Cache Misses:            ${values("kv_cache_misses").count || 0}`,
+    );
+  }
+  return { stdout: lines.join("\n") + "\n" };
+}
+
 export default function () {
   const scenario = __ENV.SCENARIO || "load";
 
@@ -351,6 +466,12 @@ export default function () {
       break;
     case "cache_hit":
       runCacheHit();
+      break;
+    case "get_popular":
+      runGetPopular();
+      break;
+    case "put_all":
+      runPutAll();
       break;
     default:
       runMixed(KEY_POOL);

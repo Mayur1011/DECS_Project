@@ -5,8 +5,6 @@ import (
 	"os"
 	"strconv"
 
-	// "gorm.io/driver/postgres"
-	// "gorm.io/gorm"
 	"github.com/joho/godotenv"
 	"github.com/mayur/kv_load_tester/internal/database"
 )
@@ -24,7 +22,6 @@ func main() {
 	password := os.Getenv("POSTGRES_PASSWORD")
 	dbname := os.Getenv("POSTGRES_DB")
 
-	// var db_connect_err error
 	db_connect_err := database.DB_connect(host, port, user, password, dbname)
 	if db_connect_err != nil {
 		log.Fatalf("Failed to connect to database: %v", db_connect_err)

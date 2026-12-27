@@ -14,7 +14,12 @@ do
     mpstat -P 6,7 $DURATION 1 > "./results/cpu_stats_${T}threads.txt" &
     PID_MONITOR=$!
 
-    go run loadtest.go -threads=$T -duration=$DURATION -workload=get-popular -value-size=1024 > "results/loadtest_${T}threads.log" 2>&1
+    k6 run --quiet -e SCENARIO=get_popular -e VUS=$T -e DURATION=${DURATION}s -e VALUE_SIZE=1024 \
+        k6_loadtest3.js > "results/loadtest_${T}threads.log" 2>&1
+
+    # One line per run: threads,duration,popular_keys,throughput,response_time
+    awk -v t=$T -v d=$DURATION '/^Popular Keys:/{k=$3} /^Average Throughput:/{o=$3} /^Average Response Time:/{r=$4}
+        END{if(o!="") print t","d","k","o","r}' "results/loadtest_${T}threads.log" >> popular_keys.txt
 
     wait $PID_MONITOR
 

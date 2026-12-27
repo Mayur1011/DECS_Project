@@ -26,7 +26,7 @@ The ecosystem operates as a distributed client-server model organized into four 
 ## Key Features
 - **Consistent Hashing**: Reduces cache misses drastically by keeping operations on the same keys routed to the same nodes.
 - **Concurrent-Safe LRU Cache**: Implements custom-built caching capable of safely handling highly concurrent reads and writes.
-- **Integrated Load Testing Suite**: Includes `k6` scripts, Bash IO/CPU trackers, and Go concurrency testers to extensively benchmark latency, throughput, and sub-component utilization.
+- **Integrated Load Testing Suite**: Includes `k6` scripts and Bash IO/CPU trackers to extensively benchmark latency, throughput, and sub-component utilization.
 - **Fully Dockerized ecosystem**: Automated orchestration (Load Balancer, Web Nodes, Postgres Database) via `docker-compose`.
 
 ## Implementation
@@ -72,7 +72,6 @@ This provides reliable database connectivity and supports safe concurrent access
 .
 ├── kv_load_tester/
 │   ├── cmd/
-│   │   ├── client/            # Client entrypoint and simulators
 │   │   ├── loadbalancer/      # Request routing and reverse proxies
 │   │   └── server/            # HTTP server node entrypoints
 │   ├── internal/
@@ -80,7 +79,7 @@ This provides reliable database connectivity and supports safe concurrent access
 │   │   ├── consistenthashing/ # Hash ring for server routing
 │   │   ├── database/          # PostgreSQL driver wrappers
 │   │   └── loadbalancer/      # Core balancing logical engine
-│   ├── loadtest/              # Scripts (Go, k6, bash) to hammer the system
+│   ├── loadtest/              # Scripts (k6, bash) to hammer the system
 │   ├── .env                   # Environment properties (DB, caching thresholds)
 │   ├── docker-compose.yaml    # Spins up DB, Load Balancer, and Server cluster
 │   ├── Makefile               # Build instructions and shortcuts

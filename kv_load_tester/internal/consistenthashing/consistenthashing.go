@@ -106,12 +106,6 @@ func (hr *HashRing) RemoveServerFromRing(serverAddr string) {
 
 	hr.hashRing = newHashRing
 
-	// for _, hashValue := range serversToRemove {
-	// 	idxToRemove := sort.SearchInts(hr.hashRing, hashValue)
-	// 	if idxToRemove < len(hr.hashRing) && hr.hashRing[idxToRemove] == hashValue {
-	// 		hr.hashRing = append(hr.hashRing[:idxToRemove], hr.hashRing[idxToRemove+1:]...)
-	// 	}
-	// }
 	log.Printf(
 		"[consistenthashing]: removed server from hash ring=%s replicas_removed=%d remaining_nodes=%d",
 		serverAddr,
